@@ -2,10 +2,10 @@
   "name": "campusos",
   "version": "1.0.0",
   "description": "",
-  "main": "script.js",
+  "main": "server.js",
   "scripts": {
-    "dev": "nodemon script",
-    "start": "node script"
+    "dev": "nodemon server",
+    "start": "node server"
   },
   "keywords": [],
   "author": "",

@@ -9,12 +9,15 @@ const app = express();
 
 // Requiring dependencies
 const cors = require("cors");
+const mongoose = require("mongoose");
 
 // Setting the env variables
 app.set("PORT", process.env.PORT);
+app.set("URL", process.env.MONGO_URL);
 
 // Accessing the already set env variables
 const port = app.get("PORT");
+const url = app.get("URL");
 
 // Configuring CORS and using cors
 const corsConfig = {
@@ -27,10 +30,18 @@ app.use(cors(corsConfig));
 app.use(express.json({ limit: "40kb" }));
 app.use(express.urlencoded({ extended: true, limit: "40kb" }));
 
-// Starting the server
-const start = (port) => {
+// Starting the server & Connecting to database
+const start = async (port) => {
   app.listen(port, () => {
     console.log(`Server listening to Port ${port}`);
   });
+  mongoose
+    .connect(url)
+    .then(() => {
+      console.log("DB Connected");
+    })
+    .catch((e) => {
+      console.log(`Some error occured while connecting to db : ${e.message}`);
+    });
 };
-start(port);
+start(port, url);

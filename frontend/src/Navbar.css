@@ -1,0 +1,11 @@
+.dropdowns {
+  display: flex;
+  justify-content: space-between;
+  margin: 1.5% 10% 0 20%;
+  list-style: none;
+}
+
+.dropdowns > li > a {
+  text-decoration: none;
+  color: black;
+}

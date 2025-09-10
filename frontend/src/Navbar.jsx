@@ -2,10 +2,21 @@ import "./Navbar.css";
 import { HashLink } from "react-router-hash-link";
 
 import { Link } from "react-router-dom";
-import { useState } from "react";
+import { useState, useRef } from "react";
 
 function Navbar() {
   const [open, setOpen] = useState(null);
+
+  const timeoutRef = useRef(null);
+
+  const handleMouseEnter = (menu) => {
+    clearTimeout(timeoutRef.current);
+    setOpen(menu);
+  };
+
+  const handleMouseLeave = () => {
+    timeoutRef.current = setTimeout(() => setOpen(null), 200);
+  };
 
   return (
     <>
@@ -31,8 +42,10 @@ function Navbar() {
               <ul className="navbar-nav mb-2 gap-4 mb-lg-0 fs-5">
                 <li
                   className="nav-item"
-                  onMouseEnter={() => setOpen("academic")}
-                  onMouseLeave={() => setOpen(null)}
+                  onMouseEnter={() => {
+                    handleMouseEnter("academic");
+                  }}
+                  onMouseLeave={handleMouseLeave}
                 >
                   <Link className="nav-link active" to="/academic">
                     Academic
@@ -112,42 +125,48 @@ function Navbar() {
           </div>
         </div>
       </nav>
-      <div>
-        {open === "academic" && (
-          <ul className="dropdowns">
-            <li>
-              <HashLink smooth to="#assignment">
-                Assignment
-              </HashLink>
-            </li>
-            <li>
-              <HashLink smooth to="#syllabus">
-                Syllabus
-              </HashLink>
-            </li>
-            <li>
-              <HashLink smooth to="#study-material">
-                Study Material
-              </HashLink>
-            </li>
-            <li>
-              <HashLink smooth to="#attendance">
-                Attendance
-              </HashLink>
-            </li>
-            <li>
-              <HashLink smooth to="#time-table">
-                Time Table
-              </HashLink>
-            </li>
-            <li>
-              <HashLink smooth to="#pyqs">
-                Previous Year Papers
-              </HashLink>
-            </li>
-          </ul>
-        )}
-      </div>
+      {open === "academic" && (
+        <ul
+          className="dropdowns"
+          onMouseEnter={() => setOpen("academic")}
+          onMouseLeave={() => setOpen(null)}
+        >
+          <li>
+            <HashLink smooth to="#assignment">
+              Assignment
+            </HashLink>
+          </li>
+          <li>
+            <HashLink smooth to="#syllabus">
+              Syllabus
+            </HashLink>
+          </li>
+          <li>
+            <HashLink smooth to="#study-material">
+              Study Material
+            </HashLink>
+          </li>
+          <li>
+            <HashLink smooth to="#attendance">
+              Attendance
+            </HashLink>
+          </li>
+          <li>
+            <HashLink smooth to="#time-table">
+              Time Table
+            </HashLink>
+          </li>
+          <li>
+            <HashLink smooth to="#pyqs">
+              Previous Year Papers
+            </HashLink>
+          </li>
+        </ul>
+      )}
+      <div
+        onMouseEnter={() => setOpen("academic")}
+        onMouseLeave={() => setOpen(null)}
+      ></div>
       <div>
         {open === "fees" && (
           <ul className="dropdowns">

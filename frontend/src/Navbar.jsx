@@ -51,63 +51,69 @@ function Navbar() {
                     Academic
                   </Link>
                 </li>
-                <li className="nav-item">
-                  <Link
-                    className="nav-link active"
-                    onMouseEnter={() => setOpen("fees")}
-                    onMouseLeave={() => setOpen(null)}
-                    to="/fees"
-                  >
+                <li
+                  className="nav-item"
+                  onMouseEnter={() => {
+                    handleMouseEnter("fees");
+                  }}
+                  onMouseLeave={handleMouseLeave}
+                >
+                  <Link className="nav-link active" to="/fees">
                     Fees
                   </Link>
                 </li>
-                <li className="nav-item">
-                  <Link
-                    className="nav-link active"
-                    onMouseEnter={() => setOpen("library")}
-                    onMouseLeave={() => setOpen(null)}
-                    to="/library"
-                  >
+                <li
+                  className="nav-item"
+                  onMouseEnter={() => {
+                    handleMouseEnter("library");
+                  }}
+                  onMouseLeave={handleMouseLeave}
+                >
+                  <Link className="nav-link active" to="/library">
                     Library
                   </Link>
                 </li>
-                <li className="nav-item">
-                  <Link
-                    className="nav-link active"
-                    onMouseEnter={() => setOpen("exam")}
-                    onMouseLeave={() => setOpen(null)}
-                    to="/exam"
-                  >
+                <li
+                  className="nav-item"
+                  onMouseEnter={() => {
+                    handleMouseEnter("exam");
+                  }}
+                  onMouseLeave={handleMouseLeave}
+                >
+                  <Link className="nav-link active" to="/exam">
                     Exam
                   </Link>
                 </li>
-                <li className="nav-item">
-                  <Link
-                    className="nav-link active"
-                    onMouseEnter={() => setOpen("extra-curricular")}
-                    onMouseLeave={() => setOpen(null)}
-                    to="/extra-curricular"
-                  >
+                <li
+                  className="nav-item"
+                  onMouseEnter={() => {
+                    handleMouseEnter("extra-curricular");
+                  }}
+                  onMouseLeave={handleMouseLeave}
+                >
+                  <Link className="nav-link active" to="/extra-curricular">
                     Extra Curricular
                   </Link>
                 </li>
-                <li className="nav-item">
-                  <Link
-                    className="nav-link active"
-                    onMouseEnter={() => setOpen("hostel-transport")}
-                    onMouseLeave={() => setOpen(null)}
-                    to="/hostel-and-transport"
-                  >
+                <li
+                  className="nav-item"
+                  onMouseEnter={() => {
+                    handleMouseEnter("hostel-transport");
+                  }}
+                  onMouseLeave={handleMouseLeave}
+                >
+                  <Link className="nav-link active" to="/hostel-and-transport">
                     Hostel & Transport
                   </Link>
                 </li>
-                <li className="nav-item">
-                  <Link
-                    className="nav-link active"
-                    onMouseEnter={() => setOpen("more")}
-                    onMouseLeave={() => setOpen(null)}
-                    to="/more"
-                  >
+                <li
+                  className="nav-item"
+                  onMouseEnter={() => {
+                    handleMouseEnter("more");
+                  }}
+                  onMouseLeave={handleMouseLeave}
+                >
+                  <Link className="nav-link active" to="/more">
                     More
                   </Link>
                 </li>
@@ -128,8 +134,10 @@ function Navbar() {
       {open === "academic" && (
         <ul
           className="dropdowns"
-          onMouseEnter={() => setOpen("academic")}
-          onMouseLeave={() => setOpen(null)}
+          onMouseEnter={() => {
+            handleMouseEnter("academic");
+          }}
+          onMouseLeave={handleMouseLeave}
         >
           <li>
             <HashLink smooth to="#assignment">
@@ -163,132 +171,158 @@ function Navbar() {
           </li>
         </ul>
       )}
-      <div
-        onMouseEnter={() => setOpen("academic")}
-        onMouseLeave={() => setOpen(null)}
-      ></div>
-      <div>
-        {open === "fees" && (
-          <ul className="dropdowns">
-            <li>
-              <HashLink smooth to="#fee-submission">
-                Fees Submission
-              </HashLink>
-            </li>
-            <li>
-              <HashLink smooth to="#demand-letter">
-                Demand letter
-              </HashLink>
-            </li>
-            <li>
-              <HashLink smooth to="#transaction-history">
-                Transaction History
-              </HashLink>
-            </li>
-            <li>
-              <HashLink smooth to="#fee-receipt">
-                Fees Receipt
-              </HashLink>
-            </li>
-          </ul>
-        )}
-      </div>
-      <div>
-        {open === "library" && (
-          <ul className="dropdowns">
-            <li>
-              <HashLink smooth to="/#about">
-                Library Account
-              </HashLink>
-            </li>
-            <li>
-              <HashLink smooth to="/#about">
-                E Library
-              </HashLink>
-            </li>
-            <li>
-              <HashLink smooth to="/#about">
-                OPAC
-              </HashLink>
-            </li>
-          </ul>
-        )}
-      </div>
-      <div>
-        {open === "exam" && (
-          <ul className="dropdowns">
-            <li>
-              <HashLink smooth to="/#about">
-                Admit Card
-              </HashLink>
-            </li>
-            <li>
-              <HashLink smooth to="/#about">
-                Back Exam Apply
-              </HashLink>
-            </li>
-            <li>
-              <HashLink smooth to="/#about">
-                Results
-              </HashLink>
-            </li>
-          </ul>
-        )}
-      </div>
-      <div>
-        {open === "extra-curricular" && (
-          <ul className="dropdowns">
-            <li>
-              <HashLink smooth to="#ec-clubs">
-                Clubs
-              </HashLink>
-            </li>
-            <li>
-              <HashLink smooth to="#ec-events">
-                Events
-              </HashLink>
-            </li>
-            <li>
-              <HashLink smooth to="#ec-ncc">
-                NCC
-              </HashLink>
-            </li>
-          </ul>
-        )}
-      </div>
-      <div>
-        {open === "hostel-transport" && (
-          <ul className="dropdowns">
-            <li>
-              <HashLink smooth to="#hostel">
-                Hostel Details (If Applicable)
-              </HashLink>
-            </li>
-            <li>
-              <HashLink smooth to="#transport">
-                Transport Details (If Applicable)
-              </HashLink>
-            </li>
-          </ul>
-        )}
-      </div>
-      <div>
-        {open === "more" && (
-          <ul className="dropdowns">
-            <li>
-              <Link className="nav-link active" to="/dashboard">
-                Dashboard
-              </Link>
-            </li>
-            <li>
-              <HashLink smooth to="/#about"></HashLink>
-            </li>
-            <li>
-              <HashLink smooth to="/#about"></HashLink>
-            </li>
-          </ul>
-        )}
-      </div>
+
+      {open === "fees" && (
+        <ul
+          className="dropdowns"
+          onMouseEnter={() => {
+            handleMouseEnter("fees");
+          }}
+          onMouseLeave={handleMouseLeave}
+        >
+          <li>
+            <HashLink smooth to="#fee-submission">
+              Fees Submission
+            </HashLink>
+          </li>
+          <li>
+            <HashLink smooth to="#demand-letter">
+              Demand letter
+            </HashLink>
+          </li>
+          <li>
+            <HashLink smooth to="#transaction-history">
+              Transaction History
+            </HashLink>
+          </li>
+          <li>
+            <HashLink smooth to="#fee-receipt">
+              Fees Receipt
+            </HashLink>
+          </li>
+        </ul>
+      )}
+
+      {open === "library" && (
+        <ul
+          className="dropdowns"
+          onMouseEnter={() => {
+            handleMouseEnter("library");
+          }}
+          onMouseLeave={handleMouseLeave}
+        >
+          <li>
+            <HashLink smooth to="/#about">
+              Library Account
+            </HashLink>
+          </li>
+          <li>
+            <HashLink smooth to="/#about">
+              E Library
+            </HashLink>
+          </li>
+          <li>
+            <HashLink smooth to="/#about">
+              OPAC
+            </HashLink>
+          </li>
+        </ul>
+      )}
+
+      {open === "exam" && (
+        <ul
+          className="dropdowns"
+          onMouseEnter={() => {
+            handleMouseEnter("exam");
+          }}
+          onMouseLeave={handleMouseLeave}
+        >
+          <li>
+            <HashLink smooth to="/#about">
+              Admit Card
+            </HashLink>
+          </li>
+          <li>
+            <HashLink smooth to="/#about">
+              Back Exam Apply
+            </HashLink>
+          </li>
+          <li>
+            <HashLink smooth to="/#about">
+              Results
+            </HashLink>
+          </li>
+        </ul>
+      )}
+
+      {open === "extra-curricular" && (
+        <ul
+          className="dropdowns"
+          onMouseEnter={() => {
+            handleMouseEnter("extra-curricular");
+          }}
+          onMouseLeave={handleMouseLeave}
+        >
+          <li>
+            <HashLink smooth to="#ec-clubs">
+              Clubs
+            </HashLink>
+          </li>
+          <li>
+            <HashLink smooth to="#ec-events">
+              Events
+            </HashLink>
+          </li>
+          <li>
+            <HashLink smooth to="#ec-ncc">
+              NCC
+            </HashLink>
+          </li>
+        </ul>
+      )}
+
+      {open === "hostel-transport" && (
+        <ul
+          className="dropdowns"
+          onMouseEnter={() => {
+            handleMouseEnter("hostel-transport");
+          }}
+          onMouseLeave={handleMouseLeave}
+        >
+          <li>
+            <HashLink smooth to="#hostel">
+              Hostel Details (If Applicable)
+            </HashLink>
+          </li>
+          <li>
+            <HashLink smooth to="#transport">
+              Transport Details (If Applicable)
+            </HashLink>
+          </li>
+        </ul>
+      )}
+
+      {open === "more" && (
+        <ul
+          className="dropdowns"
+          onMouseEnter={() => {
+            handleMouseEnter("more");
+          }}
+          onMouseLeave={handleMouseLeave}
+        >
+          <li>
+            <Link className="nav-link active" to="/dashboard">
+              Dashboard
+            </Link>
+          </li>
+          <li>
+            <HashLink smooth to="/#about"></HashLink>
+          </li>
+          <li>
+            <HashLink smooth to="/#about"></HashLink>
+          </li>
+        </ul>
+      )}
     </>
   );
 }

@@ -1,4 +1,5 @@
 import React from "react";
+import "Academic.jsx";
 import { Link } from "react-router-dom";
 
 function Navbar() {

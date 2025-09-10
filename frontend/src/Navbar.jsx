@@ -24,11 +24,6 @@ function Navbar() {
           <form className="d-flex ms-auto" role="search">
             <ul className="navbar-nav mb-2 gap-4 mb-lg-0 fs-5">
               <li className="nav-item">
-                <Link className="nav-link active" to="/dashboard">
-                  Dashboard
-                </Link>
-              </li>
-              <li className="nav-item">
                 <Link className="nav-link active" to="/academic">
                   Academic
                 </Link>
@@ -46,6 +41,21 @@ function Navbar() {
               <li className="nav-item">
                 <Link className="nav-link active" to="/exam">
                   Exam
+                </Link>
+              </li>
+              <li className="nav-item">
+                <Link className="nav-link active" to="/extra-curricular">
+                  Extra Curricular
+                </Link>
+              </li>
+              <li className="nav-item">
+                <Link className="nav-link active" to="/extra-curricular">
+                  Extra Curricular
+                </Link>
+              </li>
+              <li className="nav-item">
+                <Link className="nav-link active" to="/hostel-and-transport">
+                  Hostel & Transport
                 </Link>
               </li>
               <li className="nav-item">

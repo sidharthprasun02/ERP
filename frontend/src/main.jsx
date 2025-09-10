@@ -1,10 +1,33 @@
-import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
-import App from "./App.jsx";
+
+import Navbar from "./Navbar.jsx";
+
+import Academic from "./Academic/Academic.jsx";
+import Dashboard from "./Dashboard/Dashboard.jsx";
+import Exam from "./Exam/Exam.jsx";
+import Fees from "./Fees/Fees.jsx";
+import Library from "./Library/Library.jsx";
+import More from "./More/More.jsx";
+import Profile from "./Profile/Profile.jsx";
+
+import NotFound from "./NotFound.jsx";
+
+import { BrowserRouter, Routes, Route } from "react-router-dom";
 
 createRoot(document.getElementById("root")).render(
-  <StrictMode>
-    <App />
-  </StrictMode>
+  <BrowserRouter>
+    <Navbar />
+    <Routes>
+      <Route path="/" element={<Academic />} />
+      <Route path="/dashboard" element={<Dashboard />} />
+      <Route path="/academic" element={<Academic />} />
+      <Route path="/exam" element={<Exam />} />
+      <Route path="/fees" element={<Fees />} />
+      <Route path="/library" element={<Library />} />
+      <Route path="/more" element={<More />} />
+      <Route path="/profile" element={<Profile />} />
+      <Route path="*" element={<NotFound />} />
+    </Routes>
+  </BrowserRouter>
 );

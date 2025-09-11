@@ -1,11 +1,8 @@
-<<<<<<< HEAD
 import React from "react";
-import "Academic.jsx";
-=======
+
 import "./Navbar.css";
 import { HashLink } from "react-router-hash-link";
 
->>>>>>> a70f73f27a72949299fd316e6ced3bd710ae53b1
 import { Link } from "react-router-dom";
 import { useState, useRef } from "react";
 

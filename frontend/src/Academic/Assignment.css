@@ -1,7 +1,7 @@
 /* Assignment Container */
 .assignment-container {
   min-height: 100vh;
-  background: linear-gradient(135deg, #eef5ff 0%, #ffffff 100%);
+  background: #f9fafc;
   padding: 32px 16px;
   max-width: 1400px;
   margin: 0 auto;

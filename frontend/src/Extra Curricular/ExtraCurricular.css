@@ -65,14 +65,14 @@
 
 /* Backgrounds */
 .clubs {
-  background: linear-gradient(to right, #6a11cb, #2575fc);
+  background: linear-gradient(135deg, #a0beda 0%, #5f68f0 100%);
 }
 .sports {
-  background: linear-gradient(to right, #11998e, #38ef7d);
+  background: linear-gradient(135deg, #eabcd0 0%, #d9937c 100%);
 }
 .events {
-  background: linear-gradient(to right, #ff416c, #ff4b2b);
+  background: linear-gradient(135deg, #e2dab3 0%, #eeaf70 100%);
 }
 .ncc {
-  background: linear-gradient(to right, #141e30, #243b55);
+  background: linear-gradient(180deg, #e53935, #3949ab, #29b6f6);
 }

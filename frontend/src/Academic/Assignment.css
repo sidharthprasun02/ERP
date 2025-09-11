@@ -1,14 +1,13 @@
 /* Assignment Container */
 .assignment-container {
   min-height: 100vh;
-  background: linear-gradient(135deg, #eef5ff 0%, #ffffff 100%);
+  background: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%);
   padding: 32px 16px;
   max-width: 1400px;
   margin: 0 auto;
   margin-top: 20px;
   border-radius: 10px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
-
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
 }
 
 /* Header */
@@ -20,7 +19,7 @@
 .assignment-title {
   font-size: 3rem;
   font-weight: 800;
-  background: linear-gradient(135deg, #8292dc 0%, #764ba2 100%);
+  background: linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -29,7 +28,7 @@
 
 .assignment-subtitle {
   font-size: 1.2rem;
-  color: #6b7280;
+  color: #8a8f9d;
   font-weight: 400;
 }
 
@@ -42,35 +41,35 @@
 }
 
 .stat-card {
-  background:linear-gradient(135deg, #7ac5c1 0%, #4f93b3 100%);
+  background: linear-gradient(135deg, #fdfcfb 0%, #e2d1c3 100%);
   border-radius: 16px;
   padding: 28px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
   display: flex;
   align-items: center;
   justify-content: space-between;
   transition: all 0.3s ease;
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.5);
 }
 
 .stat-card:hover {
-  transform: translateY(-8px);
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+  transform: translateY(-6px);
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.12);
 }
 
 .stat-total {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
+  background: linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%);
+  color: #1f2937;
 }
 
 .stat-pending {
-  background: linear-gradient(135deg, #978df5 0%, #33459c 100%);
-  color: white;
+  background: linear-gradient(135deg, #f6d365 0%, #fda085 100%);
+  color: #1f2937;
 }
 
 .stat-completed {
-  background: linear-gradient(135deg, #4facfe 0%, #0e676c 100%);
-  color: white;
+  background: linear-gradient(135deg, #d4fc79 0%, #96e6a1 100%);
+  color: #1f2937;
 }
 
 .stat-content {
@@ -93,7 +92,7 @@
 
 .stat-icon {
   font-size: 2rem;
-  opacity: 1;
+  opacity: 0.9;
 }
 
 /* Assignments Grid */
@@ -104,21 +103,21 @@
 }
 
 .assignment-card {
-  background: white;
+  background: #ffffff;
   border-radius: 20px;
-  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.08);
   overflow: hidden;
   transition: all 0.3s ease;
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  border: 1px solid #f3f4f6;
 }
 
 .assignment-card:hover {
   transform: translateY(-10px);
-  box-shadow: 0 25px 50px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 25px 50px rgba(0, 0, 0, 0.1);
 }
 
 .assignment-card-header {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
   padding: 20px 24px;
   display: flex;
   justify-content: space-between;
@@ -128,7 +127,7 @@
 .assignment-subject {
   font-size: 1.1rem;
   font-weight: 600;
-  color: white;
+  color: #374151;
 }
 
 .assignment-status {
@@ -140,21 +139,21 @@
 }
 
 .status-pending {
-  background: rgba(251, 191, 36, 0.2);
+  background: #fff7ed;
   color: #f59e0b;
-  border: 1px solid rgba(251, 191, 36, 0.3);
+  border: 1px solid #fde68a;
 }
 
 .status-submitted {
-  background: rgba(34, 197, 94, 0.2);
-  color: #22c55e;
-  border: 1px solid rgba(34, 197, 94, 0.3);
+  background: #ecfdf5;
+  color: #10b981;
+  border: 1px solid #a7f3d0;
 }
 
 .status-overdue {
-  background: rgba(239, 68, 68, 0.2);
+  background: #fef2f2;
   color: #ef4444;
-  border: 1px solid rgba(239, 68, 68, 0.3);
+  border: 1px solid #fecaca;
 }
 
 .assignment-card-body {
@@ -164,7 +163,7 @@
 .assignment-topic {
   font-size: 1.3rem;
   font-weight: 700;
-  color: #1f2937;
+  color: #374151;
   margin-bottom: 20px;
   line-height: 1.4;
 }
@@ -189,18 +188,18 @@
 
 .info-label {
   font-weight: 600;
-  color: #6b7280;
+  color: #9ca3af;
   font-size: 0.9rem;
 }
 
 .info-value {
   font-weight: 500;
-  color: #1f2937;
+  color: #374151;
   text-align: right;
 }
 
 .info-value.marks {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -240,35 +239,30 @@
   cursor: pointer;
   transition: all 0.3s ease;
   text-decoration: none;
-  background: white;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  background: #ffffff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
 }
 
 .download-btn {
-  background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
-  color: white;
+  background: linear-gradient(135deg, #f6d365 0%, #fda085 100%);
+  color: #374151;
 }
-
 .download-btn:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(79, 172, 254, 0.4);
-}
+  box-shadow: 0 8px 20px rgba(79, 172, 254, 0.4);}
 
 .upload-btn {
-  background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
-  color: #1f2937;
+  background: linear-gradient(135deg, #fbc2eb 0%, #a6c1ee 100%);
+  color: #374151;
 }
-
 .upload-btn:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(168, 237, 234, 0.4);
-}
+  box-shadow: 0 8px 20px rgba(168, 237, 234, 0.4);}
 
 .submit-btn {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
+  background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+  color: #374151;
 }
-
 .submit-btn:hover:not(.disabled) {
   transform: translateY(-2px);
   box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
@@ -276,11 +270,11 @@
 
 .submit-btn.disabled {
   opacity: 0.6;
-  cursor: not-allowed;
-}
+  cursor: not-allowed;}
 
 .submit-btn.active {
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  background: linear-gradient(135deg, #d4fc79 0%, #96e6a1 100%);
+  color: #1f2937;
 }
 
 .submitted-badge {
@@ -288,8 +282,8 @@
   align-items: center;
   gap: 8px;
   padding: 12px 20px;
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-  color: white;
+  background: linear-gradient(135deg, #d4fc79 0%, #96e6a1 100%);
+  color: #1f2937;
   border-radius: 12px;
   font-weight: 600;
   font-size: 0.9rem;
@@ -297,7 +291,7 @@
 
 .btn-icon {
   font-size: 1.1rem;
-}
+  }
 
 .spinner {
   animation: spin 1s linear infinite;
@@ -429,34 +423,5 @@
   .action-btn {
     font-size: 0.85rem;
     padding: 12px 16px;
-  }
-}
-
-/* Dark mode support */
-@media (prefers-color-scheme: dark) {
-  .assignment-container {
-    background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
-  }
-
-  .assignment-card {
-    background: #1e293b;
-    border-color: #374151;
-  }
-
-  .assignment-topic {
-    color: #f1f5f9;
-  }
-
-  .info-label {
-    color: #9ca3af;
-  }
-
-  .info-value {
-    color: #f1f5f9;
-  }
-
-  .assignment-card-footer {
-    background: #0f172a;
-    border-color: #374151;
   }
 }

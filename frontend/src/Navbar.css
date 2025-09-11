@@ -1,11 +1,28 @@
-.dropdowns {
-  display: flex;
-  justify-content: space-between;
-  margin: 1.5% 10% 0 20%;
-  list-style: none;
+/* Navbar.css */
+
+.navbar-nav .nav-link {
+  padding-left: 1rem;
+  padding-right: 1rem;
 }
 
-.dropdowns > li > a {
-  text-decoration: none;
+.navbar-nav .dropdown-menu {
+  display: none;
+  margin-top: 0;
+  border-radius: 0.5rem;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+}
+
+.navbar-nav .dropdown.show .dropdown-menu {
+  display: block;
+}
+
+.navbar-nav .dropdown-menu .dropdown-item:hover {
+  background-color: #f0f4ff;
+  color: #0d6efd;
+}
+
+.profile {
+  margin-left: 1rem;
+  padding-top: 0.5rem;
   color: black;
 }

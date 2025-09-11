@@ -2,7 +2,7 @@
   width: 100%;
   overflow-x: hidden;
   font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
-  color: white;
+  color: black;
 }
 
 /* Sections */
@@ -110,7 +110,7 @@
   outline: none;
   font-size: 1rem;
   background: rgba(255, 255, 255, 0.25);
-  color: white;
+  color: black;
 }
 
 .leave-form textarea,
@@ -144,9 +144,9 @@
 
 /* Backgrounds */
 .hostel {
-  background: linear-gradient(135deg, #6a11cb, #2575fc);
+  background: linear-gradient(135deg, #a0beda 0%, #5f68f0 100%);
 }
 
 .transport {
-  background: linear-gradient(135deg, #0f9b0f, #38ef7d);
+  background: linear-gradient(135deg, #c5ecc5 0%, #abf878 100%);
 }

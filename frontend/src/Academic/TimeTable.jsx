@@ -56,7 +56,7 @@ function TimeTable() {
 
   return (
     <>
-      <div className="timetable-container">
+      <div className="timetable-container" id="time-table">
         <div className="timetable-header">
           <h2 className="timetable-title">Weekly Timetable</h2>
           <p className="timetable-subtitle">

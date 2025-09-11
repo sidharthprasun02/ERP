@@ -1,0 +1,74 @@
+.exam-page {
+  width: 100%;
+  min-height: 100vh;
+  padding: 40px;
+  font-family: "Segoe UI", sans-serif;
+  background: linear-gradient(to right, #f7f9fc, #e9efff);
+}
+
+.exam-section {
+  background: #fff;
+  padding: 25px;
+  border-radius: 16px;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+  margin-bottom: 30px;
+  transition: transform 0.3s ease;
+}
+
+.exam-section:hover {
+  transform: translateY(-5px);
+}
+
+.exam-section h2 {
+  margin-bottom: 20px;
+  color: #2a3fdb;
+}
+
+.results-container {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.result-block {
+  flex: 1;
+  min-width: 250px;
+  padding: 15px;
+  border: 1px solid #ddd;
+  border-radius: 12px;
+  background: #fdfdfd;
+}
+
+.result-block h3 {
+  margin-bottom: 10px;
+  color: #444;
+}
+
+.admit-card,
+.exam-apply {
+  padding: 20px;
+  border: 1px solid #ddd;
+  border-radius: 12px;
+  background: #fdfdfd;
+}
+
+button {
+  background: #2a3fdb;
+  color: #fff;
+  border: none;
+  padding: 10px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.25s ease;
+  margin-top: 10px;
+}
+
+button:hover {
+  background: #1d2ec0;
+}
+
+.apply-buttons {
+  display: flex;
+  gap: 15px;
+  margin-top: 15px;
+}

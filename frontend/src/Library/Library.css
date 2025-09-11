@@ -1,0 +1,122 @@
+.library-page {
+  width: 100%;
+  min-height: 100vh;
+  padding: 40px;
+  font-family: "Segoe UI", sans-serif;
+  background: linear-gradient(to right, #f9fafe, #eaf1ff);
+}
+
+/* Tabs */
+.library-tabs {
+  display: flex;
+  gap: 15px;
+  margin-bottom: 25px;
+}
+
+.library-tabs button {
+  flex: 1;
+  padding: 12px 18px;
+  background: #f1f5ff;
+  border: none;
+  border-radius: 10px;
+  font-size: 16px;
+  cursor: pointer;
+  font-weight: 500;
+  transition: all 0.3s ease;
+}
+
+.library-tabs button:hover {
+  background: #dce6ff;
+}
+
+.library-tabs .active {
+  background: #2a3fdb;
+  color: white;
+  font-weight: 600;
+}
+
+/* Section Styling */
+.library-section {
+  background: #fff;
+  padding: 25px;
+  border-radius: 16px;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+  transition: transform 0.3s ease, opacity 0.4s ease;
+  animation: fadeIn 0.6s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.library-section h2 {
+  margin-bottom: 20px;
+  color: #2a3fdb;
+}
+
+/* Table Styling */
+.account-details table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 15px;
+}
+
+.account-details th,
+.account-details td {
+  border: 1px solid #ddd;
+  padding: 12px;
+  text-align: center;
+}
+
+.account-details th {
+  background-color: #f1f5ff;
+  color: #333;
+  font-weight: 600;
+}
+
+.account-details tr:nth-child(even) {
+  background-color: #f9f9f9;
+}
+
+/* E-Book Section */
+.ebook-list {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.ebook-card {
+  flex: 1;
+  min-width: 250px;
+  background: #fdfdfd;
+  border: 1px solid #ddd;
+  border-radius: 12px;
+  padding: 15px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+  transition: transform 0.3s ease;
+}
+
+.ebook-card:hover {
+  transform: translateY(-5px);
+}
+
+.ebook-card h3 {
+  margin-bottom: 8px;
+  color: #444;
+}
+
+button {
+  background: #2a3fdb;
+  color: #fff;
+  border: none;
+  padding: 8px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.25s ease;
+  margin-top: 10px;
+}
+
+button:hover {
+  background: #1d2ec0;
+}

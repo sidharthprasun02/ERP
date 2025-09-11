@@ -58,6 +58,9 @@
 }
 
 .time-cell {
+  display: flex;
+  justify-content: center;  /* horizontal center */
+  align-items: center;      /* vertical center */
   padding: 16px;
   font-size: 0.875rem;
   font-weight: 500;
@@ -167,4 +170,14 @@
 
 .info-list p {
   margin: 2px 0;
+}
+.day-cell {
+  text-align: center;
+  vertical-align: middle; /* keeps them vertically centered */
+  padding: 16px;
+  border-right: 1px solid #e5e7eb;
+  border-bottom: 1px solid #e5e7eb;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #111827;
 }

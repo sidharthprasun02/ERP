@@ -17,7 +17,7 @@ function Navbar() {
   };
 
   const handleMouseLeave = () => {
-    timeoutRef.current = setTimeout(() => setOpen(null), 200);
+    timeoutRef.current = setTimeout(() => setOpen(null), 500);
   };
 
   return (

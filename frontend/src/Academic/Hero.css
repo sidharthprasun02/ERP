@@ -76,14 +76,14 @@
 
 /* ---------- Individual block colors (pastel gradients) ---------- */
 .block-courses {
-  background: linear-gradient(135deg, #e6f3ff 0%, #d9eefc 100%);
+  background: linear-gradient(135deg, #e6f3ff 0%, #b6d5eb 100%);
 }
 .block-schedule {
-  background: linear-gradient(135deg, #fff1f7 0%, #ffeef6 100%);
+  background: linear-gradient(135deg, #fff1f7 0%, #f6a192 100%);
 }
 .block-assignments {
-  background: linear-gradient(135deg, #fffbe6 0%, #fff6d6 100%);
+  background: linear-gradient(135deg, #fffbe6 0%, #e9ddb5 100%);
 }
 .block-attendance {
-  background: linear-gradient(135deg, #e6ffe6 0%, #d6fcd6 100%);
+  background: linear-gradient(135deg, #e6ffe6 0%, #adeaad 100%);
 }

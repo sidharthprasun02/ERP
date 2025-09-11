@@ -6,322 +6,63 @@
   margin: 0 auto;
   padding: 32px 16px;
 }
-.top-blocks {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-  margin-bottom: 1.75rem;
-}
-
-/* each row is its own grid so we can change column widths per row */
-.top-row,
-.bottom-row {
-  display: grid;
-  gap: 1.25rem;
-  align-items: stretch;
-  /* same explicit height so every block keeps identical vertical size */
-  height: 160px;
-}
-
-/* top row: left wider, right narrower */
-.top-row {
-  grid-template-columns: 2fr 1fr;
-}
-
-/* bottom row: left narrower, right wider */
-.bottom-row {
-  grid-template-columns: 1fr 2fr;
-}
-
-/* generic block style (fills row height) */
-.block {
-  height: 100%;
-  width: 100%;
-  border-radius: 12px;
-  box-shadow: 0 6px 18px rgba(20, 33, 61, 0.06);
-  display: flex;
-  align-items: center;
-  padding: 1.25rem;
-  transition: transform 180ms ease, box-shadow 180ms ease;
-  color: #0b2545;
-}
-
-/* hover */
-.block:hover {
-  transform: translateY(-6px);
-  box-shadow: 0 10px 30px rgba(20, 33, 61, 0.09);
-}
-
-/* inner layout of a block: icon + text */
-.block-content {
-  display: flex;
-  gap: 1rem;
-  align-items: center;
-}
-
-/* icon circle */
-.block-icon {
-  font-size: 28px;
-  width: 56px;
-  height: 56px;
-  border-radius: 10px;
-  display: grid;
-  place-items: center;
-  background: rgba(255,255,255,0.6);
-  box-shadow: inset 0 -2px 6px rgba(0,0,0,0.04);
-}
-
-/* text */
-.block-text h3 {
-  margin: 0 0 4px 0;
-  font-size: 1.05rem;
-}
-.block-text p {
-  margin: 0;
-  font-size: 0.88rem;
-  color: #274060;
-}
-
-/* ---------- Individual block colors (pastel gradients) ---------- */
-.block-courses {
-  background: linear-gradient(135deg, #e6f3ff 0%, #d9eefc 100%);
-}
-.block-schedule {
-  background: linear-gradient(135deg, #fff1f7 0%, #ffeef6 100%);
-}
-.block-assignments {
-  background: linear-gradient(135deg, #fffbe6 0%, #fff6d6 100%);
-}
-.block-attendance {
-  background: linear-gradient(135deg, #e6ffe6 0%, #d6fcd6 100%);
-}
-
-/* Timetable Section */
-.timetable-container {
-  background-color: white;
-  border-radius: 8px;
-  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-  overflow: hidden;
-}
-
-.timetable-header {
-  background-color: #1f2937;
-  padding: 24px;
-}
-
-.timetable-title {
-  font-size: 1.25rem;
-  font-weight: bold;
-  color: white;
-  margin: 0 0 4px 0;
-}
-
-.timetable-subtitle {
-  color: #d1d5db;
-  font-size: 0.875rem;
-  margin: 0;
-}
-
-.timetable-wrapper {
-  overflow-x: auto;
-}
-
-.timetable {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.timetable thead {
-  background-color: #f3f4f6;
-}
-
-.time-header,
-.day-header {
-  padding: 12px 16px;
-  text-align: left;
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: #374151;
-  border-right: 1px solid #e5e7eb;
-}
-
-.day-header {
-  text-align: center;
-  min-width: 160px;
-}
-
-.time-row:hover {
-  background-color: #f9fafb;
-}
-
-.time-cell {
-  padding: 16px;
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: #111827;
-  background-color: #f9fafb;
-  border-right: 1px solid #e5e7eb;
-  border-bottom: 1px solid #e5e7eb;
-}
-
-.subject-cell {
-  padding: 16px;
-  border-right: 1px solid #e5e7eb;
-  border-bottom: 1px solid #e5e7eb;
-}
-
-.subject-info {
-  text-align: center;
-}
-
-.subject-name {
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: #111827;
-  margin-bottom: 4px;
-}
-
-.teacher-name {
-  font-size: 0.75rem;
-  color: #6b7280;
-  margin-bottom: 2px;
-}
-
-.room-number {
-  font-size: 0.75rem;
-  color: #9ca3af;
-}
-
-/* Lunch Break Styling */
-.lunch-row {
-  background-color: #fffbeb;
-}
-
-.lunch-time {
-  padding: 16px;
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: #111827;
-  background-color: #fef3c7;
-  border-right: 1px solid #e5e7eb;
-  border-bottom: 1px solid #e5e7eb;
-}
-
-.lunch-cell {
-  padding: 16px;
-  text-align: center;
-  border-right: 1px solid #e5e7eb;
-  border-bottom: 1px solid #e5e7eb;
-}
-
-.lunch-title {
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: #92400e;
-}
-
-.lunch-duration {
-  font-size: 0.75rem;
-  color: #b45309;
-}
-
-/* Information Section */
-.info-section {
-  margin-top: 32px;
-  background-color: #eff6ff;
-  border: 1px solid #bfdbfe;
-  border-radius: 8px;
-  padding: 16px;
-}
-
-.info-content {
-  display: flex;
-  align-items: flex-start;
-}
-
-.info-icon {
-  flex-shrink: 0;
-  font-size: 1.25rem;
-  margin-top: 2px;
-}
-
-.info-text {
-  margin-left: 12px;
-}
-
-.info-title {
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: #1e40af;
-  margin: 0 0 8px 0;
-}
-
-.info-list {
-  font-size: 0.875rem;
-  color: #1d4ed8;
-  margin: 0;
-}
-
-.info-list p {
-  margin: 2px 0;
-}
 
 /* Responsive Design */
 @media (max-width: 768px) {
   .academic-container {
     padding: 16px 8px;
   }
-  
+
   .tiles-container {
     margin-bottom: 32px;
   }
-  
+
   .tiles-row {
     flex-direction: column;
     gap: 16px;
   }
-  
+
   .academic-title {
     font-size: 1.5rem;
   }
-  
+
   .tile {
     padding: 20px;
     min-height: 100px;
   }
-  
+
   .tile-title {
     font-size: 1rem;
   }
-  
+
   .tile-icon {
     font-size: 1.5rem;
   }
-  
+
   .timetable-header {
     padding: 16px;
   }
-  
+
   .timetable-title {
     font-size: 1.125rem;
   }
-  
+
   .time-header {
     min-width: 100px;
   }
-  
+
   .day-cell {
     min-width: 80px;
   }
-  
+
   .subject-cell {
     min-width: 100px;
   }
-  
+
   .info-content {
     flex-direction: column;
   }
-  
+
   .info-text {
     margin-left: 0;
     margin-top: 8px;
@@ -332,33 +73,33 @@
   .tiles-row {
     gap: 12px;
   }
-  
+
   .tile-content {
     flex-direction: column;
     text-align: center;
     gap: 12px;
   }
-  
+
   .subject-name {
     font-size: 0.75rem;
   }
-  
+
   .teacher-name,
   .room-number {
     font-size: 0.625rem;
   }
-  
+
   .time-header {
     min-width: 80px;
     font-size: 0.75rem;
   }
-  
+
   .day-cell {
     font-size: 0.75rem;
     padding: 12px 8px;
     min-width: 60px;
   }
-  
+
   .subject-cell {
     padding: 12px 8px;
     min-width: 80px;

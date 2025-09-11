@@ -1,0 +1,78 @@
+.extra-page {
+  width: 100%;
+  overflow-x: hidden;
+}
+
+.section {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  opacity: 0;
+  transform: translateY(80px);
+  transition: all 1s ease;
+  padding: 60px 20px;
+  text-align: center;
+  color: white;
+}
+
+.section.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.section h1 {
+  font-size: 3rem;
+  margin-bottom: 20px;
+}
+
+.section p {
+  font-size: 1.2rem;
+  max-width: 700px;
+  margin-bottom: 40px;
+}
+
+/* Card Layout */
+.cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 20px;
+  max-width: 1000px;
+}
+
+.card {
+  background: rgba(255, 255, 255, 0.15);
+  padding: 20px;
+  border-radius: 12px;
+  width: 280px;
+  transition: transform 0.3s ease;
+}
+
+.card h2 {
+  margin-bottom: 10px;
+  font-size: 1.5rem;
+}
+
+.card p {
+  font-size: 1rem;
+}
+
+.card:hover {
+  transform: translateY(-10px);
+}
+
+/* Backgrounds */
+.clubs {
+  background: linear-gradient(to right, #6a11cb, #2575fc);
+}
+.sports {
+  background: linear-gradient(to right, #11998e, #38ef7d);
+}
+.events {
+  background: linear-gradient(to right, #ff416c, #ff4b2b);
+}
+.ncc {
+  background: linear-gradient(to right, #141e30, #243b55);
+}

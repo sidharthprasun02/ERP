@@ -42,31 +42,35 @@ function Profile() {
         <p className="profile-id">{details.studentId}</p>
 
         <div className="profile-contact">
-          <span><Mail size={18}/> {details.email}</span>
-          <span><Phone size={18}/> {details.phone}</span>
+          <span>
+            <Mail size={18} /> {details.email}
+          </span>
+          <span>
+            <Phone size={18} /> {details.phone}
+          </span>
         </div>
 
         <button className="update-btn">
-          <Edit3 size={16}/> Update Contact Information
+          <Edit3 size={16} /> Update Contact Information
         </button>
       </div>
 
       {/* Tabs */}
       <div className="tabs">
-        <button 
-          className={activeTab === "personal" ? "tab active" : "tab"} 
+        <button
+          className={activeTab === "personal" ? "tab active" : "tab"}
           onClick={() => setActiveTab("personal")}
         >
           Personal Info
         </button>
-        <button 
-          className={activeTab === "academic" ? "tab active" : "tab"} 
+        <button
+          className={activeTab === "academic" ? "tab active" : "tab"}
           onClick={() => setActiveTab("academic")}
         >
           Academic Info
         </button>
-        <button 
-          className={activeTab === "performance" ? "tab active" : "tab"} 
+        <button
+          className={activeTab === "performance" ? "tab active" : "tab"}
           onClick={() => setActiveTab("performance")}
         >
           Performance
@@ -77,30 +81,58 @@ function Profile() {
       <div className="tab-content">
         {activeTab === "personal" && (
           <div className="info-grid">
-            <div><strong>Father Name :</strong> {details.father}</div>
-            <div><strong>Mother Name :</strong> {details.mother}</div>
-            <div><strong>D.O.B. :</strong> {details.dob}</div>
+            <div>
+              <strong>Father Name :</strong> {details.father}
+            </div>
+            <div>
+              <strong>Mother Name :</strong> {details.mother}
+            </div>
+            <div>
+              <strong>D.O.B. :</strong> {details.dob}
+            </div>
           </div>
         )}
 
         {activeTab === "academic" && (
           <div className="info-grid">
-            <div><strong>College :</strong> {details.college}</div>
-            <div><strong>Course :</strong> {details.course}</div>
-            <div><strong>Specialization :</strong> {details.specialization}</div>
-            <div><strong>Year/Sem :</strong> {details.year}</div>
-            <div><strong>Branch :</strong> {details.branch}</div>
-            <div><strong>Section :</strong> {details.section}</div>
-            <div><strong>Class Roll No :</strong> {details.classRoll}</div>
-            <div><strong>Enroll No :</strong> {details.enroll}</div>
-            <div><strong>University Roll No :</strong> {details.universityRoll}</div>
+            <div>
+              <strong>College :</strong> {details.college}
+            </div>
+            <div>
+              <strong>Course :</strong> {details.course}
+            </div>
+            <div>
+              <strong>Specialization :</strong> {details.specialization}
+            </div>
+            <div>
+              <strong>Year/Sem :</strong> {details.year}
+            </div>
+            <div>
+              <strong>Branch :</strong> {details.branch}
+            </div>
+            <div>
+              <strong>Section :</strong> {details.section}
+            </div>
+            <div>
+              <strong>Class Roll No :</strong> {details.classRoll}
+            </div>
+            <div>
+              <strong>Enroll No :</strong> {details.enroll}
+            </div>
+            <div>
+              <strong>University Roll No :</strong> {details.universityRoll}
+            </div>
           </div>
         )}
 
         {activeTab === "performance" && (
           <div className="info-grid">
-            <div><strong>HighSchool % :</strong> {details.highschool}</div>
-            <div><strong>Intermediate % :</strong> {details.intermediate}</div>
+            <div>
+              <strong>HighSchool % :</strong> {details.highschool}
+            </div>
+            <div>
+              <strong>Intermediate % :</strong> {details.intermediate}
+            </div>
           </div>
         )}
       </div>

@@ -10,25 +10,51 @@ function Navbar() {
   const menus = [
     {
       name: "Academic",
-      submenu: ["Time Table", "Attendance", "Assignments", "Syllabus"],
+      submenu: [
+        { label: "Time Table", icon: "/assets/Timetable.svg" },
+        { label: "Attendance", icon: "/assets/Attendance.svg" },
+        { label: "Assignments", icon: "/assets/Assignments.svg" },
+        { label: "Syllabus", icon: "/assets/Syllabus.svg" },
+      ],
     },
     {
       name: "Fees",
-      submenu: ["Fees Dashboard", "Demand Letter", "Transaction History"],
+      submenu: [
+        { label: "Fees Dashboard", icon: "/assets/FeeDashboard.svg" },
+        { label: "Demand Letter", icon: "/assets/DemandLetter.svg" },
+        {
+          label: "Transaction History",
+          icon: "/assets/TransactionHistory.svg",
+        },
+      ],
     },
     {
       name: "Library",
     },
     {
       name: "Exam",
+      submenu: [
+        { label: "Semester Results", icon: "/assets/SemesterResults.svg" },
+        { label: "Credit Progress", icon: "/assets/CreditProgress.svg" },
+        { label: "Admit Card", icon: "/assets/AdmitCard.svg" },
+        { label: "Exam Apply", icon: "/assets/ExamApply.svg" },
+      ],
     },
     {
       name: "Extra Curricular",
-      submenu: ["Clubs", "Sports", "Events", "NCC"],
+      submenu: [
+        { label: "Clubs", icon: "/assets/Clubs.svg" },
+        { label: "Sports", icon: "/assets/Sports.svg" },
+        { label: "Events", icon: "/assets/Events.svg" },
+        { label: "NCC", icon: "/assets/NCC.svg" },
+      ],
     },
     {
       name: "Hostel & Transport",
-      submenu: ["Hostel Info", "Transport Info"],
+      submenu: [
+        { label: "Hostel Info", icon: "/assets/Hostel.svg" },
+        { label: "Transport Info", icon: "/assets/Transport.svg" },
+      ],
     },
   ];
 
@@ -66,26 +92,53 @@ function Navbar() {
                   {menu.submenu.map((item, i) => (
                     <HashLink
                       key={i}
-                      className="dropdown-item"
+                      className="dropdown-item d-flex align-items-center"
                       smooth
                       to={`/${menu.name
                         .replace(/\s+/g, "")
-                        .toLowerCase()}#${item
+                        .toLowerCase()}#${item.label
                         .replace(/\s+/g, "")
                         .toLowerCase()}`}
                     >
-                      {item}
+                      {item.icon && (
+                        <img
+                          src={item.icon}
+                          alt={item.label}
+                          style={{ width: "18px", marginRight: "8px" }}
+                        />
+                      )}
+                      {item.label}
                     </HashLink>
                   ))}
                 </div>
               )}
             </li>
           ))}
-          <li className="profile">
-            <Link to="#">
-              <i class="fa-solid fa-user"></i>
-            </Link>
-          </li>
+          <ul class="navbar-nav">
+            <li class="nav-item dropdown profile">
+              <a href="#" class="nav-link">
+                <i class="fa-solid fa-user"></i>
+              </a>
+              <ul class="dropdown-menu">
+                <li>
+                  <Link class="dropdown-item" to="/profile">
+                    <img src="/assets/Profile.svg" /> &nbsp;My Profile
+                  </Link>
+                </li>
+                <li>
+                  <Link class="dropdown-item" to="/#">
+                    <img src="/assets/ChangePassword.svg" /> &nbsp;Change
+                    Password
+                  </Link>
+                </li>
+                <li>
+                  <Link class="dropdown-item" to="/#">
+                    <img src="/assets/Logout.svg" /> &nbsp;Logout
+                  </Link>
+                </li>
+              </ul>
+            </li>
+          </ul>
         </ul>
       </div>
     </nav>

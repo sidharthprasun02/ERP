@@ -12,6 +12,7 @@
 .navbar-nav .dropdown-menu {
   display: none;
   margin-top: 0;
+  border: 1px solid black;
   border-radius: 0.5rem;
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
 }
@@ -25,8 +26,13 @@
   color: #0d6efd;
 }
 
-.profile {
-  margin-left: 1rem;
-  padding-top: 0.5rem;
-  color: black;
+/* Make dropdown visible on hover */
+.profile:hover .dropdown-menu {
+  display: block;
+}
+
+/* Optional: adjust positioning so it looks nice */
+.profile .dropdown-menu {
+  right: 0;
+  left: auto;
 }

@@ -35,7 +35,7 @@ function TransactionHistory() {
                   <th>Amount</th>
                   <th>Mode</th>
                   <th>Receipt</th>
-                  <th>Action</th>
+                  <th>Fee Receipt</th>
                 </tr>
               </thead>
               <tbody>

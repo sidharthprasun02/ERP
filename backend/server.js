@@ -30,12 +30,11 @@ app.use(cors(corsConfig));
 app.use(express.json({ limit: "40kb" }));
 app.use(express.urlencoded({ extended: true, limit: "40kb" }));
 
-const timeTable = require("./models/student/timeTable.js");
-app.post("/tt", async (req, res) => {
-  const newTT = new timeTable(req.body);
-  await newTT.save();
-  res.send("Successfull.");
-});
+// Requiring Routers
+const userRouter = require("./routes/userRouter.js");
+
+// Using Routers
+app.use("/", userRouter);
 
 // Starting the server & Connecting to database
 const start = async (port) => {

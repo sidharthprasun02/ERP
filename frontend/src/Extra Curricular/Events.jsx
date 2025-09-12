@@ -1,7 +1,11 @@
 function Events() {
   return (
     <>
-      <section className="section events">
+      <section
+        className="section events"
+        id="events"
+        style={{ scrollMarginTop: "70px" }}
+      >
         <h1>Events</h1>
         <p>A vibrant calendar of fests, workshops, and cultural activities.</p>
         <div className="cards">

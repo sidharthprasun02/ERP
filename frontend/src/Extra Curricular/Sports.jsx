@@ -1,7 +1,11 @@
 function Sports() {
   return (
     <>
-      <section className="section sports">
+      <section
+        className="section sports"
+        id="sports"
+        style={{ scrollMarginTop: "70px" }}
+      >
         <h1>Sports</h1>
         <p>Sports bring out fitness, teamwork, and competitive spirit.</p>
         <div className="cards">

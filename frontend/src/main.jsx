@@ -15,10 +15,12 @@ import Profile from "./Profile/Profile.jsx";
 import NotFound from "./NotFound.jsx";
 
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import ScrollToTop from "./ScrollToTop.jsx";
 
 createRoot(document.getElementById("root")).render(
   <BrowserRouter>
     <Navbar />
+    <ScrollToTop />
     <Routes>
       <Route path="/" element={<Academic />} />
       <Route path="/dashboard" element={<Dashboard />} />

@@ -3,7 +3,7 @@ import "./Hero.css";
 function Hero() {
   return (
     <>
-      <section className="top-blocks">
+      <div className="top-blocks">
         <div className="top-row">
           <div className="block block-courses">
             <div className="block-content">
@@ -47,7 +47,7 @@ function Hero() {
             </div>
           </div>
         </div>
-      </section>
+      </div>
     </>
   );
 }

@@ -10,11 +10,11 @@ function Navbar() {
   const menus = [
     {
       name: "Academic",
-      submenu: ["Courses", "Attendance", "Results"],
+      submenu: ["Time Table", "Attendance", "Assignments", "Syllabus"],
     },
     {
       name: "Fees",
-      submenu: ["Pay Online", "History", "Scholarships"],
+      submenu: ["Fees Dashboard", "Demand Letter", "Transaction History"],
     },
     {
       name: "Library",
@@ -24,11 +24,11 @@ function Navbar() {
     },
     {
       name: "Extra Curricular",
-      submenu: ["Sports", "Clubs", "Events"],
+      submenu: ["Clubs", "Sports", "Events", "NCC"],
     },
     {
       name: "Hostel & Transport",
-      submenu: ["Hostel Info", "Transport Info", "Apply"],
+      submenu: ["Hostel Info", "Transport Info"],
     },
   ];
 
@@ -81,7 +81,7 @@ function Navbar() {
             </li>
           ))}
           <li className="profile">
-            <Link to="/profile">
+            <Link to="#">
               <i class="fa-solid fa-user"></i>
             </Link>
           </li>

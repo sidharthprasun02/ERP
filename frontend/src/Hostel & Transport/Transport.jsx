@@ -32,7 +32,11 @@ function Transport() {
 
   return (
     <>
-      <section className="ht-section transport" id="transport">
+      <section
+        className="ht-section transport"
+        id="transportinfo"
+        style={{ scrollMarginTop: "70px" }}
+      >
         <div className="ht-container">
           <h1>Transport Details</h1>
           <div className="ht-cards-row">

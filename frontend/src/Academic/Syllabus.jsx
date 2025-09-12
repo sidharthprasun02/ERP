@@ -6,19 +6,79 @@ const Syllabus = () => {
   const [semester, setSemester] = useState("5");
 
   const syllabusData = [
-    { session: "2025/26", course: "B.Tech.", branch: "CSE", semester: "5", subject: "Visual Programming and .NET Technologies", code: "TCS-302" },
-    { session: "2025/26", course: "B.Tech.", branch: "CSE", semester: "5", subject: "R Programming Lab", code: "PCS-311" },
-    { session: "2025/26", course: "B.Tech.", branch: "CSE", semester: "5", subject: "Computer Networks", code: "TCS-301" },
-    { session: "2025/26", course: "B.Tech.", branch: "CSE", semester: "5", subject: "IT System Security", code: "TCS-315" },
-    { session: "2025/26", course: "B.Tech.", branch: "CSE", semester: "5", subject: "Ethical Hacking Fundamentals & Penetration Testing", code: "TCS-316" },
-    { session: "2025/26", course: "B.Tech.", branch: "CSE", semester: "5", subject: "Fundamentals of Machine Learning", code: "TCS-303" },
-    { session: "2025/26", course: "B.Tech.", branch: "CSE", semester: "5", subject: "Computer Network Lab", code: "PCS-302" },
-    { session: "2025/26", course: "B.Tech.", branch: "CSE", semester: "5", subject: "Introduction of Soft Computing", code: "TCS-312" }
+    {
+      session: "2025/26",
+      course: "B.Tech.",
+      branch: "CSE",
+      semester: "5",
+      subject: "Visual Programming and .NET Technologies",
+      code: "TCS-302",
+    },
+    {
+      session: "2025/26",
+      course: "B.Tech.",
+      branch: "CSE",
+      semester: "5",
+      subject: "R Programming Lab",
+      code: "PCS-311",
+    },
+    {
+      session: "2025/26",
+      course: "B.Tech.",
+      branch: "CSE",
+      semester: "5",
+      subject: "Computer Networks",
+      code: "TCS-301",
+    },
+    {
+      session: "2025/26",
+      course: "B.Tech.",
+      branch: "CSE",
+      semester: "5",
+      subject: "IT System Security",
+      code: "TCS-315",
+    },
+    {
+      session: "2025/26",
+      course: "B.Tech.",
+      branch: "CSE",
+      semester: "5",
+      subject: "Ethical Hacking Fundamentals & Penetration Testing",
+      code: "TCS-316",
+    },
+    {
+      session: "2025/26",
+      course: "B.Tech.",
+      branch: "CSE",
+      semester: "5",
+      subject: "Fundamentals of Machine Learning",
+      code: "TCS-303",
+    },
+    {
+      session: "2025/26",
+      course: "B.Tech.",
+      branch: "CSE",
+      semester: "5",
+      subject: "Computer Network Lab",
+      code: "PCS-302",
+    },
+    {
+      session: "2025/26",
+      course: "B.Tech.",
+      branch: "CSE",
+      semester: "5",
+      subject: "Introduction of Soft Computing",
+      code: "TCS-312",
+    },
   ];
 
   return (
-    <div className="syllabus-container">
-      <h2 className="title">📘 Previous Syllabus</h2>
+    <div
+      className="syllabus-container"
+      id="syllabus"
+      style={{ scrollMarginTop: "80px" }}
+    >
+      <h2 className="title">📘 Syllabus for the Semester</h2>
 
       {/* Filters */}
       <div className="filters">
@@ -32,7 +92,10 @@ const Syllabus = () => {
 
         <div className="filter-item">
           <label>Year/Sem</label>
-          <select value={semester} onChange={(e) => setSemester(e.target.value)}>
+          <select
+            value={semester}
+            onChange={(e) => setSemester(e.target.value)}
+          >
             <option>5</option>
             <option>6</option>
           </select>

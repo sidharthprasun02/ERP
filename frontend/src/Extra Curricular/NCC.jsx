@@ -1,6 +1,10 @@
 function NCC() {
   return (
-    <section className="section ncc">
+    <section
+      className="section ncc"
+      id="ncc"
+      style={{ scrollMarginTop: "70px" }}
+    >
       <h1>NCC</h1>
       <p>
         National Cadet Corps develops discipline, leadership, and patriotism.

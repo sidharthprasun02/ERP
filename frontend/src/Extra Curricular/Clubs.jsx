@@ -1,7 +1,11 @@
 function Clubs() {
   return (
     <>
-      <section className="section clubs">
+      <section
+        className="section clubs"
+        id="clubs"
+        style={{ scrollMarginTop: "70px" }}
+      >
         <h1>Clubs / Committees</h1>
         <p>
           Explore student-led organizations that foster leadership, innovation,

@@ -26,7 +26,11 @@ function Hostel() {
 
   return (
     <>
-      <section className="ht-section hostel" id="hostel">
+      <section
+        className="ht-section hostel"
+        id="hostelinfo"
+        style={{ scrollMarginTop: "70px" }}
+      >
         <div className="ht-container">
           <h1>Hostel Details</h1>
           <div className="ht-cards-row">

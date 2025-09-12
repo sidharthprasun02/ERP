@@ -38,10 +38,12 @@ const Attendance = () => {
   ];
 
   return (
-    <div className="attendance-container">
-      <h2 className="attendance-title">
-          📊 Attendance Report
-      </h2>
+    <div
+      className="attendance-container"
+      id="attendance"
+      style={{ scrollMarginTop: "80px" }}
+    >
+      <h2 className="attendance-title">📊 Attendance Report</h2>
 
       <p className="attendance-summary">
         Your Attendance % from <span>01/08/2025</span> to{" "}

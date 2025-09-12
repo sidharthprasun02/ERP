@@ -47,6 +47,7 @@ function Navbar() {
               }`}
               onMouseEnter={() => setOpenMenu(menu.name)}
               onMouseLeave={() => setOpenMenu(null)}
+              style={{ marginRight: "1rem" }}
             >
               <Link
                 className="nav-link"

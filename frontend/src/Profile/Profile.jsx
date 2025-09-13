@@ -7,13 +7,13 @@ function Profile() {
   const [activeTab, setActiveTab] = useState("academic");
 
   const details = {
-    name: "John Doe",
-    hindiName: "जॉन डो",
+    name: "sidharth",
+    hindiName: "सिद्धार्थ",
     studentId: "20250012345",
-    email: "johndoe@example.com",
+    email: "sidharth@example.com",
     phone: "+91 9876543210",
-    father: "Michael Doe",
-    mother: "Sarah Doe",
+    father: "xyx",
+    mother: "zyz",
     dob: "01/01/2000",
     college: "Faculty of Engineering, Example University",
     course: "B.TECH.",

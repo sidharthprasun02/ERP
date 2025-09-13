@@ -24,7 +24,7 @@ function Login() {
     try {
       const data = await loginRequest(loginCredentials);
       login(data.username, data.token);
-      alert("Signup successful! Welcome to CampusOS.");
+      alert("Login successful! Welcome to CampusOS.");
       navigate("/academic");
     } catch (err) {
       alert(err.response?.data?.message || "Login failed");
@@ -39,12 +39,12 @@ function Login() {
       <div className="login-card">
         <h2 className="login-title">CampusOS Login</h2>
         <form onSubmit={handleSubmit} className="login-form">
-          <label>Username</label>
+          <label>User ID</label>
           <input
             type="text"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            placeholder="Enter your username"
+            placeholder="Enter your User ID"
             required
           />
           <label>Password</label>

@@ -1,10 +1,14 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { HashLink } from "react-router-hash-link";
+import { useContext } from "react";
+import { AuthContext } from "./Context/AuthContext";
 
 import "./Navbar.css";
 
 function Navbar() {
+  const { logout } = useContext(AuthContext);
+
   const [openMenu, setOpenMenu] = useState(null);
 
   const menus = [
@@ -61,7 +65,12 @@ function Navbar() {
   return (
     <nav className="navbar navbar-expand-lg navbar-light bg-light sticky-top shadow-sm px-5 py-3">
       <Link className="navbar-brand fw-bold text-primary" to="/">
-        CampusOS
+        <img
+          src="/assets/Logo.jpg"
+          height={75}
+          width={125}
+          style={{ borderRadius: "50%" }}
+        />
       </Link>
       <div className="collapse navbar-collapse justify-content-end">
         <ul className="navbar-nav">
@@ -132,7 +141,7 @@ function Navbar() {
                   </Link>
                 </li>
                 <li>
-                  <Link class="dropdown-item" to="/#">
+                  <Link class="dropdown-item" onClick={logout} to="/#">
                     <img src="/assets/Logout.svg" /> &nbsp;Logout
                   </Link>
                 </li>

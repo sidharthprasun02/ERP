@@ -70,14 +70,14 @@ function Signup() {
             required
           />
 
-          <label>Username</label>
+          <label>User ID</label>
           <input
             type="text"
             value={username}
             onChange={(e) => {
               setUsername(e.target.value);
             }}
-            placeholder="Enter your username"
+            placeholder="Enter your User ID"
             required
           />
 

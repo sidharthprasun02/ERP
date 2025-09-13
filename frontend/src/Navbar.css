@@ -2,6 +2,7 @@
 
 .navbar {
   font-size: large;
+  height: 5rem;
 }
 
 .navbar-nav .nav-link {

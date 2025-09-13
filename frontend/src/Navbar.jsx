@@ -65,12 +65,7 @@ function Navbar() {
   return (
     <nav className="navbar navbar-expand-lg navbar-light bg-light sticky-top shadow-sm px-5 py-3">
       <Link className="navbar-brand fw-bold text-primary" to="/">
-        <img
-          src="/assets/Logo.jpg"
-          height={75}
-          width={125}
-          style={{ borderRadius: "50%" }}
-        />
+        <img src="/assets/Logo.png" height={100} width={125} />
       </Link>
       <div className="collapse navbar-collapse justify-content-end">
         <ul className="navbar-nav">

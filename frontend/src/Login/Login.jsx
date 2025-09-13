@@ -1,13 +1,19 @@
-import { useState } from "react";
-import axios from "axios";
+import { useState, useContext } from "react";
+import { useNavigate } from "react-router-dom";
+import { AuthContext } from "../Context/AuthContext";
+import { login as loginRequest } from "../utils/auth";
 
 import "./Login.css";
 
 function Login() {
+  const { login } = useContext(AuthContext);
+
+  const navigate = useNavigate();
+
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     const loginCredentials = {
@@ -15,11 +21,14 @@ function Login() {
       password: password,
     };
 
-    axios
-      .post("http://localhost:8080/login", loginCredentials)
-      .then((response) => {
-        console.log(response);
-      });
+    try {
+      const data = await loginRequest(loginCredentials);
+      login(data.username, data.token);
+      alert("Signup successful! Welcome to CampusOS.");
+      navigate("/academic");
+    } catch (err) {
+      alert(err.response?.data?.message || "Login failed");
+    }
 
     setUsername("");
     setPassword("");

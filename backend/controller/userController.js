@@ -37,7 +37,7 @@ module.exports.signup = async (req, res) => {
       { expiresIn: "24h" }
     );
 
-    res.json({ token, userId: result.insertedId });
+    res.json({ token, username: username });
   } catch (err) {
     console.error("Error during signup : ", err.message);
     res.status(500).send("Server Error!");
@@ -67,7 +67,7 @@ module.exports.login = async (req, res) => {
       expiresIn: "24h",
     });
 
-    res.json({ token, userId: user.username });
+    res.json({ token, username: user.username });
   } catch (err) {
     console.error("Error during login : ", err.message);
     res.status(500).send("Server Error!");

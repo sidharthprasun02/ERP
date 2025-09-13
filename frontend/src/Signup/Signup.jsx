@@ -1,16 +1,21 @@
-import React from "react";
-import { useState } from "react";
-import axios from "axios";
+import { useState, useContext } from "react";
+import { AuthContext } from "../Context/AuthContext";
+import { signup as signupRequest } from "../utils/auth";
+import { useNavigate } from "react-router-dom";
 
 import "./Signup.css";
 
 function Signup() {
+  const { login } = useContext(AuthContext);
+
+  const navigate = useNavigate();
+
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [email, setEmail] = useState("");
   const [mobNo, setMobNo] = useState("");
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     const signupCredentials = {
@@ -20,11 +25,14 @@ function Signup() {
       password: password,
     };
 
-    axios
-      .post("http://localhost:8080/signup", signupCredentials)
-      .then((response) => {
-        console.log(response);
-      });
+    try {
+      const data = await signupRequest(signupCredentials);
+      login(data.username, data.token);
+      alert("Signup successful! Welcome to CampusOS.");
+      navigate("/academic");
+    } catch (err) {
+      alert(err.response?.data?.message || "Signup failed");
+    }
 
     setUsername("");
     setPassword("");
@@ -80,7 +88,7 @@ function Signup() {
             onChange={(e) => {
               setPassword(e.target.value);
             }}
-            placeholder="Enter your mobile number"
+            placeholder="Enter your password"
             required
           />
 

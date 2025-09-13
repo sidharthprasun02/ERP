@@ -1,14 +1,9 @@
-/* Signup.css */
 .signup-container {
   height: 100vh;
   display: flex;
   justify-content: center;
   align-items: center;
-  background: linear-gradient(
-    135deg,
-    #e0c3fc,
-    #8ec5fc
-  ); /* Same soft gradient as login */
+  background: linear-gradient(135deg, #e0c3fc, #8ec5fc);
   font-family: Arial, sans-serif;
 }
 

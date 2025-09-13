@@ -13,28 +13,95 @@ import Signup from "./Signup/Signup.jsx";
 
 import NotFound from "./NotFound.jsx";
 import ScrollToTop from "./ScrollToTop.jsx";
+import ProtectedRoute from "./ProtectedRoute.jsx";
 
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { useLocation } from "react-router-dom";
 
+import { AuthProvider } from "./Context/AuthContext.jsx";
+
 function AppWrapper() {
   const location = useLocation();
-  const hideNavbar = location.pathname === "/login";
+  const hideNavbar = ["/login", "/signup"].includes(location.pathname);
 
   return (
     <>
       {!hideNavbar && <Navbar />}
       <ScrollToTop />
+
       <Routes>
-        <Route path="/" element={<Academic />} />
-        <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/academic" element={<Academic />} />
-        <Route path="/exam" element={<Exam />} />
-        <Route path="/fees" element={<Fees />} />
-        <Route path="/library" element={<Library />} />
-        <Route path="/extracurricular" element={<ExtraCurricular />} />
-        <Route path="/hostel&transport" element={<HostelTransport />} />
-        <Route path="/profile" element={<Profile />} />
+        <Route
+          path="/"
+          element={
+            <ProtectedRoute>
+              <Academic />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/dashboard"
+          element={
+            <ProtectedRoute>
+              <Dashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/academic"
+          element={
+            <ProtectedRoute>
+              <Academic />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/exam"
+          element={
+            <ProtectedRoute>
+              <Exam />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/fees"
+          element={
+            <ProtectedRoute>
+              <Fees />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/library"
+          element={
+            <ProtectedRoute>
+              <Library />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/extracurricular"
+          element={
+            <ProtectedRoute>
+              <ExtraCurricular />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/hostel&transport"
+          element={
+            <ProtectedRoute>
+              <HostelTransport />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/profile"
+          element={
+            <ProtectedRoute>
+              <Profile />
+            </ProtectedRoute>
+          }
+        />
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="*" element={<NotFound />} />
@@ -46,7 +113,9 @@ function AppWrapper() {
 export default function App() {
   return (
     <BrowserRouter>
-      <AppWrapper />
+      <AuthProvider>
+        <AppWrapper />
+      </AuthProvider>
     </BrowserRouter>
   );
 }

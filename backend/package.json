@@ -4,7 +4,9 @@
   "description": "",
   "main": "server.js",
   "scripts": {
-    "dev": "nodemon server",
+    "dev": "node --watch server.js",
+    "demo": "node demo.js",
+    "test": "node --test test.js",
     "start": "node server"
   },
   "keywords": [],

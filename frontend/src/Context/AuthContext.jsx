@@ -1,61 +1,30 @@
-import { createContext, useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState, useEffect, useCallback } from "react";
+import { api } from "../utils/auth";
+import { jwtDecode } from "jwt-decode";
 
-export const AuthContext = createContext();
-
-export const AuthProvider = ({ children }) => {
-  const navigate = useNavigate();
-  const [auth, setAuth] = useState({
-    token: localStorage.getItem("token") || null,
-    username: localStorage.getItem("username") || null,
-  });
-
-  const logout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("username");
-    setAuth({ username: null, token: null });
-    navigate("/login");
-  };
-
-  useEffect(() => {
-    if (!auth.token) return;
-
-    try {
-      const parts = auth.token.split(".");
-      if (parts.length !== 3) throw new Error("Invalid token format");
-
-      const base64Url = parts[1];
-      const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
-      const padded = base64.padEnd(
-        base64.length + ((4 - (base64.length % 4)) % 4),
-        "="
-      );
-
-      const tokenData = JSON.parse(atob(padded));
-      const exp = tokenData.exp * 1000;
-      const now = Date.now();
-
-      if (exp < now) {
-        logout();
-      } else {
-        const timeout = setTimeout(logout, exp - now);
-        return () => clearTimeout(timeout);
-      }
-    } catch (err) {
-      console.error("Failed to decode token:", err);
-      logout();
-    }
-  }, [auth.token]);
-
-  const login = (username, token) => {
-    localStorage.setItem("token", token);
-    localStorage.setItem("username", username);
-    setAuth({ username, token });
-  };
-
-  return (
-    <AuthContext.Provider value={{ auth, login, logout }}>
-      {children}
-    </AuthContext.Provider>
-  );
-};
+import {AuthContext} from './session';
+const key = "campus.session";
+export function AuthProvider({children}) {
+  const [auth,setAuth] = useState(null);
+  const [loading,setLoading] = useState(!!sessionStorage.getItem(key));
+  const logout = useCallback(()=>{
+    sessionStorage.removeItem(key);
+    setAuth(null);
+  },[]);
+  function login(data) {
+    sessionStorage.setItem(key,data.token);
+    setAuth(data);
+  }
+  useEffect(()=>{
+    const token = sessionStorage.getItem(key);
+    if(token) api.get("/me").then(({data})=>setAuth({...data,token}))
+      .catch(logout).finally(()=>setLoading(false));
+  },[logout]);
+  useEffect(()=>{
+    if(!auth) return;
+    const timer = setTimeout(logout,jwtDecode(auth.token).exp*1000-Date.now());
+    return ()=>clearTimeout(timer);
+  },[auth,logout]);
+  if(loading) return <p className="os-loading">Opening Campus OS…</p>;
+  return <AuthContext.Provider value={{auth,login,logout}}>{children}</AuthContext.Provider>;
+}

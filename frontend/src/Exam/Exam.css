@@ -161,7 +161,7 @@
 }
 
 /* 🌟 Buttons */
-button {
+.exam-page button {
   background: linear-gradient(135deg, #2a3fdb, #1e2ab8);
   color: #fff;
   border: none;
@@ -175,7 +175,7 @@ button {
   box-shadow: 0 4px 12px rgba(42, 63, 219, 0.25);
 }
 
-button:hover {
+.exam-page button:hover {
   background: linear-gradient(135deg, #1d2ec0, #15218f);
   transform: scale(1.05);
   box-shadow: 0 6px 16px rgba(29, 46, 192, 0.35);

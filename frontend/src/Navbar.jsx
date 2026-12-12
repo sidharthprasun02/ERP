@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { HashLink } from "react-router-hash-link";
 import { useContext } from "react";
-import { AuthContext } from "./Context/AuthContext";
+import { AuthContext } from "./Context/session";
 
 import "./Navbar.css";
 

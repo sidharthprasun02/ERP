@@ -1,13 +1,11 @@
 import axios from "axios";
 
-const API_URL = import.meta.env.VITE_API_URL;
-
-export const signup = async (data) => {
-  const res = await axios.post(`${API_URL}/signup`, data);
-  return res.data;
-};
-
-export const login = async (data) => {
-  const res = await axios.post(`${API_URL}/login`, data);
-  return res.data;
-};
+const baseURL = import.meta.env.VITE_API_URL;
+if (!baseURL) throw Error("Configure VITE_API_URL");
+export const api = axios.create({baseURL, timeout:60000});
+api.interceptors.request.use(config => {
+  const token = sessionStorage.getItem("campus.session");
+  if (token) config.headers.Authorization = "Bearer " + token;
+  return config;
+});
+export const message = e => e.response?.data?.message || "Couldn’t reach Campus OS. Please try again.";

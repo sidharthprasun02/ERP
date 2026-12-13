@@ -26,7 +26,9 @@ function Portal(){
     <Route path="/login" element={<Login/>}/><Route path="/signup" element={<Signup/>}/>
     <Route path="*" element={<Navigate to="/login" replace/>}/>
   </Routes>;
-  const pages=services.filter(([path])=>auth.role==="student" || path==="extracurricular");
+  const pages=services.filter(([path])=>auth.role==="student" || ["academic","extracurricular"].includes(path))
+    .map(([path,label,component])=>[path,path==="academic"?
+      ({admin:"Subject management",faculty:"Teaching",student:"Academics"})[auth.role]:label,component]);
   return <>
     <header className="os-header"><div>
       <Link to="/dashboard"><Brand/></Link>
@@ -40,7 +42,8 @@ function Portal(){
     <main className="os-main"><Routes>
       <Route path="/dashboard" element={<Dashboard pages={pages}/>}/>
       {pages.map(([path,label,Page])=><Route key={path} path={"/"+path} element={<>
-        <small>Sample content</small><h1>{label}</h1><div className="os-service">{createElement(Page)}</div></>}/>)}
+        {path==="academic"?<Academic/>:<><small>Sample content</small><h1>{label}</h1>
+          <div className="os-service">{createElement(Page)}</div></>}</>}/>)}
       {auth.role==="admin"&&<Route path="/users" element={<Directory/>}/>}
       <Route path="/profile" element={<><small>Account</small><h1>My profile</h1>
         <div className="os-panel"><h2>{auth.username}</h2><p>{auth.role} account</p>

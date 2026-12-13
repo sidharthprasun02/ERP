@@ -1,0 +1,106 @@
+import { beforeAll, afterAll, test, expect } from "@jest/globals";
+import request from "supertest";
+import { MongoMemoryServer } from "mongodb-memory-server";
+import mongoose from "mongoose";
+import bcrypt from "bcryptjs";
+import { createApp } from "../app.js";
+import { User } from "../models/User.js";
+import { hash, randomToken } from "../services/session.js";
+import { rowScope, checkPermission, authorize } from "../middleware/auth.js";
+import { roles, can } from "../config/permissions.js";
+const origin = "https://campus.example";
+const app = createApp({ CLIENT_ORIGIN: origin, JWT_SECRET: randomToken(), production: true });
+const password = "A temporary password";
+const login = (role) => post("/login", { email: role + "@campus.test", password });
+const post = (path, data = {}, cookie = "") =>
+  request(app)
+    .post("/api/auth" + path)
+    .set("Origin", origin)
+    .set("Cookie", cookie)
+    .send(data);
+const get = (url, token) =>
+  request(app)
+    .get("/api/" + url)
+    .auth(token, { type: "bearer" });
+let db;
+beforeAll(async () => {
+  db = await MongoMemoryServer.create();
+  await mongoose.connect(db.getUri());
+  const passwordHash = await bcrypt.hash(password, 10);
+  await User.insertMany(
+    roles.map((role) => ({
+      role,
+      name: role,
+      email: role + "@campus.test",
+      passwordHash,
+      mustChangePassword: role === "faculty",
+    })),
+  );
+});
+afterAll(async () => {
+  await mongoose.disconnect();
+  await db?.stop();
+});
+test("role map, scoped rows and middleware fail closed", () => {
+  for (const role of roles) expect(can(role, "settings", "read")).toBe(role === "super_admin");
+  expect(rowScope({ role: "student", _id: "me" }, "marks")).toEqual({ student: "me" });
+  expect(rowScope({ role: "faculty", _id: "me" }, "courses")).toEqual({ faculty: "me" });
+  expect(() => rowScope({ role: "hod" }, "faculty")).toThrow();
+  expect(() => authorize("admin")({ user: { role: "student" } })).toThrow();
+  expect(() => checkPermission("fees", "update")({ user: { role: "student" } })).toThrow();
+});
+test("invalid credentials, invalid origin and structured input", async () => {
+  await request(app).post("/api/auth/login").send({}).expect(403);
+  await post("/login", { email: { $gt: "" }, password }).expect(400);
+  await post("/login", { email: "admin@campus.test", password: "wrong" }).expect(401);
+  await request(app).get("/api/dashboard").expect(401);
+});
+test("rotating secure cookies, logout, settings and access token lifetime", async () => {
+  const r = await login("student").expect(200);
+  expect(r.body.data.user.passwordHash).toBeUndefined();
+  expect(r.body.data.refreshToken).toBeUndefined();
+  const raw = r.headers["set-cookie"][0];
+  for (const part of ["HttpOnly", "SameSite=None", "Secure"]) expect(raw).toContain(part);
+  const cookie = raw.split(";")[0],
+    token = r.body.data.accessToken;
+  const claims = JSON.parse(Buffer.from(token.split(".")[1], "base64url"));
+  expect(claims.exp - claims.iat).toBe(900);
+  await get("settings", token).expect(403);
+  const rotated = await post("/refresh", {}, cookie).expect(200);
+  await post("/refresh", {}, cookie).expect(401);
+  await post("/logout", {}, rotated.headers["set-cookie"][0].split(";")[0]).expect(200);
+  await get("dashboard", token).expect(401);
+  const root = await login("super_admin").expect(200);
+  await get("settings", root.body.data.accessToken).expect(200);
+});
+test("temporary credentials require password change and revoke older sessions", async () => {
+  const token = (await login("faculty")).body.data.accessToken;
+  await get("dashboard", token).expect(403);
+  const next = "a longer replacement";
+  await post("/change-password", { currentPassword: password, password: next })
+    .auth(token, { type: "bearer" })
+    .expect(200);
+  await get("auth/me", token).expect(401);
+  const r = await post("/login", { email: "faculty@campus.test", password: next }).expect(200);
+  await get("dashboard", r.body.data.accessToken).expect(200);
+});
+test("reset token is single-use and invalidates issued credentials", async () => {
+  const email = "admin@campus.test",
+    token = randomToken();
+  const session = await login("admin");
+  const response = await post("/forgot-password", { email }).expect(200);
+  expect(response.body.data.token).toBeUndefined();
+  await User.updateOne(
+    { email },
+    { resetHash: hash(token), resetExpires: new Date(Date.now() + 60000) },
+  );
+  const payload = { token, password: "a changed password" };
+  await post("/reset-password", payload).expect(200);
+  await post("/reset-password", payload).expect(400);
+  await get("auth/me", session.body.data.accessToken).expect(401);
+});
+test("login attempts are throttled", async () => {
+  let status;
+  for (let i = 0; i < 11; i++) status = (await post("/login", {})).status;
+  expect(status).toBe(429);
+});

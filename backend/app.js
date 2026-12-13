@@ -7,6 +7,7 @@ module.exports = function createApp(store, secret, origin) {
   app.disable("x-powered-by");
   if (process.env.RENDER) app.set("trust proxy", 1);
   app.use(cors({origin: origin.split(",").map(s => s.trim())}));
+  app.use("/courses", express.json({limit:"128kb"}));
   app.use(express.json({limit:"12kb"}));
   app.get("/health", (_, res) => {
     const ready = store.ready();

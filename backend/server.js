@@ -2,6 +2,10 @@ require("dotenv").config();
 const mongoose = require("mongoose");
 const User = require("./models/userModel");
 const createApp = require("./app");
+const Course = mongoose.model("Course",new mongoose.Schema({
+  _id:String, name:String, teacher:String, students:[String], archived:Boolean,
+  version:Number, attendance:[Object], assessments:[Object], assignments:[Object], log:[Object]
+}));
 const Notice = mongoose.model("Notice", new mongoose.Schema({
   body: String, author: String, createdAt: { type: Date, default: Date.now }
 }));
@@ -13,6 +17,12 @@ async function start() {
   await mongoose.connect(MONGO_URL);
   await User.init();
   const store = {
+    courses: filter => Course.find(filter).lean(),
+    course: id => Course.findById(id).lean(),
+    insert: data => Course.create(data),
+    save: async ({_id,version,...fields}) => (await Course.replaceOne(
+      {_id,version:version-1},{_id,version,...fields})).matchedCount === 1,
+    removeNotice: async id => mongoose.isObjectIdOrHexString(id) && !!await Notice.findByIdAndDelete(id),
     ready: () => mongoose.connection.readyState === 1,
     find: username => User.findOne({ username }),
     get: id => User.findById(id),

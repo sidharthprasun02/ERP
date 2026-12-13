@@ -21,6 +21,7 @@ function useList(path){
 
 export function Directory(){
   const {items,setItems,error,setError}=useList("/users");
+  const [query,setQuery]=useState("");
   const [busy,setBusy]=useState(false);
   async function change(username,role){
     setBusy(true);
@@ -36,7 +37,9 @@ export function Directory(){
       <p>Verify a person’s identity before granting faculty access. Changes take effect immediately.</p>
       {error&&<p role="alert">{error}</p>}
       {!items&&!error&&"Loading accounts…"}
-      {items?.map(({username,role})=><div className="os-person" key={username}>
+      <input className="people-search" type="search" placeholder="Search by username or role" aria-label="Search people"
+        value={query} onChange={e=>setQuery(e.target.value)}/>
+      {items?.filter(u=>(u.username+" "+u.role).toLowerCase().includes(query.toLowerCase())).map(({username,role})=><div className="os-person" key={username}>
         {username}{role==="admin"?<strong>Admin</strong>:<select value={role} disabled={busy}
           aria-label={"Role for "+username} onChange={e=>change(username,e.target.value)}>
           <option value="student">Student</option><option value="faculty">Faculty</option>
@@ -45,12 +48,41 @@ export function Directory(){
     </section></>;
 }
 
+function SubjectList({role}){
+  const {items,error}=useList("/courses");
+  const active=items?.filter(c=>!c.archived) || [];
+  const staff=role!=="student";
+  const reviews=c=>c.assignments.reduce((n,a)=>n+a.work.filter(w=>w.status==="Submitted"&&c.students?.includes(w.student)).length,0);
+  const pending=c=>c.assignments.filter(a=>!a.work.length||a.work[0].status==="Revise").length;
+  return <section className="subject-list">
+    <h2>{role==="admin"?"Academic overview":"My subjects"}</h2>
+    {error&&<p role="alert">{error}</p>}
+    {items&&!active.length&&<p>{role==="admin"?<Link to="/academic">Set up your first subject</Link>:"No active subjects assigned."}</p>}
+    {active.length>0&&<>
+      {role==="admin"&&<p>{active.length} active subjects · {new Set(active.map(c=>c.teacher)).size} assigned teachers · {new Set(active.flatMap(c=>c.students)).size} enrolled students</p>}
+      <div>{active.map(c=><Link key={c._id} to={"/academic?subject="+c._id}>
+        <strong>{c.name}</strong><span>{c.teacher}</span>
+        <span>{staff?c.students?.length+" enrolled · "+reviews(c)+" to review":pending(c)+" awaiting submission"}</span>
+      </Link>)}</div>
+    </>}
+  </section>;
+}
+
 export default function Dashboard({pages}){
   const {auth}=useContext(AuthContext);
   const {items,setItems,error,setError}=useList("/notices");
   const [body,setBody]=useState("");
   const [busy,setBusy]=useState(false);
   const links=auth.role==="admin"?[["users","People"],...pages]:pages;
+  async function removeNotice(id){
+    if(!window.confirm("Remove this notice for everyone?")) return;
+    setBusy(true);
+    try {
+      await api.delete("/notices/"+id);
+      setItems(rows=>rows.filter(row=>row._id!==id));
+    } catch(err){setError(message(err));}
+    finally{setBusy(false);}
+  }
   async function publish(e){
     e.preventDefault();
     setBusy(true);
@@ -74,7 +106,7 @@ export default function Dashboard({pages}){
           const Icon=icons[path];
           return <Link key={path} to={"/"+path}><Icon size={29} strokeWidth={1.7}/><ArrowUpRight size={18}/>{label}</Link>;
         })}
-      </div></section>
+      </div><SubjectList role={auth.role}/></section>
       <section><h2>Noticeboard</h2><div className="os-panel">
         {auth.role!=="student"&&<form onSubmit={publish}>
           <textarea aria-label="Campus notice" placeholder="Write a notice for everyone…" rows={3} maxLength={500}
@@ -85,7 +117,9 @@ export default function Dashboard({pages}){
         {!items&&!error&&"Loading notices…"}
         {items?.length===0&&"No notices yet."}
         {items?.map(item=><article key={item._id}><small>{item.author} · {new Date(item.createdAt).toLocaleDateString("en-GB")}</small>
-          <p>{item.body}</p></article>)}
+          <p>{item.body}</p>
+          {auth.role==="admin"&&<button className="notice-remove" disabled={busy} onClick={()=>removeNotice(item._id)}>Remove notice</button>}
+        </article>)}
       </div></section>
     </div>
   </>;

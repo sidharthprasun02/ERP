@@ -1,0 +1,163 @@
+import { beforeAll, afterAll, test, expect } from "@jest/globals";
+import { MongoMemoryReplSet } from "mongodb-memory-server";
+import mongoose from "mongoose";
+import request from "supertest";
+import { createApp } from "../app.js";
+import { User } from "../models/User.js";
+import { Course, Enrollment, Department, Program, initAcademic } from "../models/Academic.js";
+import { issue, randomToken } from "../services/session.js";
+import { grade, average, attendanceSummary } from "../config/grading.js";
+const config = {
+  CLIENT_ORIGIN: "http://127.0.0.1:5174",
+  JWT_SECRET: randomToken(),
+  production: false,
+};
+const app = createApp(config);
+const tokens = {},
+  users = {};
+let db, c1, c2, c3, c4, c5;
+function call(role, method, path, body) {
+  const agent = request(app);
+  const r = agent[method]("/api/" + path)
+    .auth(tokens[role], { type: "bearer" })
+    .set("Origin", config.CLIENT_ORIGIN);
+  return body ? r.send(body) : r;
+}
+const get = async (role, path) => (await call(role, "get", path).expect(200)).body.data;
+beforeAll(async () => {
+  db = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
+  await mongoose.connect(db.getUri());
+  await initAcademic();
+  const dep = await Department.create({ code: "CS", name: "Computing" });
+  const program = await Program.create({
+    name: "B.Tech",
+    code: "BT",
+    semesters: 8,
+    department: dep.id,
+  });
+  for (const key of [
+    "hod",
+    "faculty",
+    "faculty2",
+    "student",
+    "student2",
+    "admin",
+    "super_admin",
+    "accountant",
+  ]) {
+    const role = key.replace("2", "");
+    const user = await User.create({
+      role,
+      name: key,
+      email: key + "@college.test",
+      department: dep.id,
+      passwordHash: "unusable",
+      mustChangePassword: false,
+    });
+    users[key] = user.id;
+    tokens[key] = (await issue({ cookie: () => {} }, user, config)).accessToken;
+  }
+  const cohort = {
+    department: dep.id,
+    program: program.id,
+    batch: 2026,
+    semester: 1,
+    section: "A",
+  };
+  for (const name of ["student", "student2"])
+    await Enrollment.create({ ...cohort, student: users[name], rollNumber: name.toUpperCase() });
+  const course = async (code, extra = {}) =>
+    (
+      await Course.create({
+        ...cohort,
+        name: code,
+        code,
+        credits: 4,
+        faculty: users.faculty,
+        ...extra,
+      })
+    ).id;
+  c1 = await course("CS101");
+  c2 = await course("CS102", { credits: 2, faculty: users.faculty2 });
+  c3 = await course("CS103", { section: "B" });
+  c4 = await course("CS104", { section: "C", faculty: users.faculty2 });
+  c5 = await course("CS201", { semester: 2, credits: 3 });
+});
+afterAll(async () => {
+  await mongoose.disconnect();
+  await db?.stop();
+});
+test("grade boundaries and attendance threshold", () => {
+  expect(grade({ internal: 30, external: null }).points).toBeNull();
+  expect(grade({ internal: 10, external: 30 }).points).toBe(4);
+  expect(grade({ internal: 9, external: 30 }).points).toBe(0);
+  expect(
+    average([
+      { credits: 2, points: 10 },
+      { credits: 4, points: 0 },
+      { credits: 3, points: null },
+    ]),
+  ).toEqual({ credits: 6, gpa: 3.33, pending: 1 });
+  expect(attendanceSummary({ Present: 3, Absent: 1, Excused: 4 }).low).toBe(false);
+  expect(attendanceSummary({ Excused: 1 }).percent).toBeNull();
+});
+test("attendance isolates students, rejects stale writes and handles corrections", async () => {
+  const base = { course: c1, date: "2026-01-01", period: 1 };
+  const rows = [
+    { student: users.student, status: "Absent", version: null },
+    { student: users.student2, status: "Present", version: null },
+  ];
+  const save = (role, data) => call(role, "post", "attendance", { ...base, rows, ...data });
+  await save("faculty2", {}).expect(404);
+  await save("student", {}).expect(403);
+  await save("faculty", { date: "2099-01-01" }).expect(400);
+  await save("faculty", { rows: [rows[0], rows[0]] }).expect(400);
+  await save("faculty", {}).expect(200);
+  await save("faculty", {}).expect(409);
+  expect((await get("student", "attendance/mine?filter=Low")).total).toBe(1);
+  expect((await get("student2", "attendance/mine?filter=Low")).total).toBe(0);
+  const path = "attendance?course=" + c1 + "&date=" + base.date + "&period=1";
+  const roster = await get("faculty", path + "&size=1&sort=name");
+  expect(roster.items[0].version).toBe(0);
+  expect(roster.total).toBe(2);
+  await save("faculty", { rows: [{ ...rows[0], version: 0, status: "Excused" }] }).expect(200);
+  const history = await get("student", "attendance/history?course=" + c1);
+  expect(history.items[0]).toMatchObject({ present: 0, absent: 0, excused: 1 });
+  await call("student", "get", path).expect(403);
+  await call("accountant", "get", path).expect(403);
+  await call("admin", "delete", "courses/" + c1, {}).expect(409);
+});
+test("marks are validated, private, weighted and retained across terms", async () => {
+  const row = { student: users.student, version: null, internal: 25, external: 65 };
+  const write = (role, course, data) => call(role, "post", "marks", { course, rows: [data] });
+  await write("hod", c1, row).expect(403);
+  await write("faculty", c1, { ...row, internal: 31 }).expect(400);
+  await write("faculty", c1, { ...row, student: users.admin }).expect(400);
+  await write("faculty", c1, row).expect(200);
+  await write("faculty2", c2, { ...row, internal: 20, external: 32 }).expect(200);
+  // (4 × 10 + 2 × 6) / 6
+  expect((await get("student", "marks/mine")).totals[0].gpa).toBe(8.67);
+  expect((await get("student2", "marks/mine")).totals[0].gpa).toBeNull();
+  await Enrollment.updateOne({ student: users.student }, { semester: 2 });
+  await write("faculty", c5, { ...row, internal: 12, external: 30 }).expect(200);
+  const cumulative = (await get("student", "marks/mine")).totals[0];
+  expect(cumulative.gpa).toBe(7.11);
+  expect(cumulative.terms[1].gpa).toBe(4);
+  expect((await get("student", "marks/mine")).totals[0].terms[0].gpa).toBe(8.67);
+  await Enrollment.updateOne({ student: users.student }, { semester: 1 });
+});
+test("weekly timetable rejects room, cohort and faculty overlaps but allows adjacent slots", async () => {
+  const data = { course: c1, day: 1, start: "09:00", end: "10:00", room: "Lab 1" };
+  const add = (extra, role = "hod") => call(role, "post", "timetable", { ...data, ...extra });
+  await add({}, "faculty").expect(403);
+  const first = (await add({}).expect(201)).body.data;
+  await add({ course: c4, room: "lab   1" }).expect(409);
+  await add({ course: c3, start: "09:30", room: "Lab 2" }).expect(409);
+  await add({ course: c2, room: "Lab 2" }).expect(409);
+  await add({ course: c4, start: "10:00", end: "11:00" }).expect(201);
+  expect((await get("student", "timetable")).total).toBe(1);
+  expect((await get("faculty", "timetable")).total).toBe(1);
+  await call("hod", "patch", "timetable/" + first.id, { ...data, day: 2, version: 0 }).expect(200);
+  await call("hod", "delete", "timetable/" + first.id, { version: 0 }).expect(409);
+  await call("hod", "delete", "timetable/" + first.id, { version: 1 }).expect(200);
+});

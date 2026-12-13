@@ -1,0 +1,83 @@
+import mongoose from "mongoose";
+mongoose.set("transactionAsyncLocalStorage", true);
+import { User } from "./User.js";
+import { initTeaching } from "./Teaching.js";
+const { Schema } = mongoose;
+const ref = (model) => ({
+  type: Schema.Types.ObjectId,
+  ref: model,
+  required: true,
+  index: model !== "User",
+});
+const text = { type: String, trim: true, required: true, maxlength: 100 };
+const code = { ...text, uppercase: true, maxlength: 20, match: /^[A-Z0-9][A-Z0-9_-]*$/ };
+const term = { type: Number, required: true, min: 1, max: 16, validate: Number.isInteger };
+function model(name, fields, indexes = []) {
+  const schema = new Schema(fields, { timestamps: true, strict: "throw" });
+  for (const index of indexes) schema.index(index, { unique: true });
+  return mongoose.model(name, schema, "erp_" + name.toLowerCase());
+}
+export const Department = model("Department", { name: text, code }, [{ code: 1 }, { name: 1 }]);
+export const Program = model(
+  "Program",
+  { name: text, code, department: ref("Department"), semesters: term },
+  [{ code: 1 }],
+);
+const cohort = {
+  batch: { type: Number, min: 1900, max: 2200, required: true, validate: Number.isInteger },
+  department: ref("Department"),
+  program: ref("Program"),
+  semester: term,
+  section: code,
+};
+export const Course = model(
+  "Course",
+  {
+    ...cohort,
+    name: text,
+    code,
+    faculty: { ...ref("User"), index: true },
+    credits: { type: Number, min: 1, max: 12, required: true, validate: Number.isInteger },
+  },
+  [{ program: 1, batch: 1, semester: 1, section: 1, code: 1 }],
+);
+export const Enrollment = model(
+  "Enrollment",
+  {
+    ...cohort,
+    student: ref("User"),
+    rollNumber: code,
+  },
+  [{ rollNumber: 1 }, { student: 1 }],
+);
+const common = { user: ref("User"), phone: { type: String, default: "", maxlength: 20 } };
+export const StudentProfile = model(
+  "StudentProfile",
+  { ...common, guardian: { type: String, maxlength: 100 } },
+  [{ user: 1 }],
+);
+export const FacultyProfile = model("FacultyProfile", { ...common, designation: text }, [
+  { user: 1 },
+]);
+export const AdminProfile = model("AdminProfile", { ...common, designation: text }, [{ user: 1 }]);
+export const profileModel = (role) =>
+  role === "student"
+    ? StudentProfile
+    : ["faculty", "hod"].includes(role)
+      ? FacultyProfile
+      : AdminProfile;
+export const resources = {
+  users: User,
+  departments: Department,
+  programs: Program,
+  courses: Course,
+  enrollments: Enrollment,
+};
+export const initAcademic = async () => {
+  await initTeaching();
+  return Promise.all(
+    [...Object.values(resources), StudentProfile, FacultyProfile, AdminProfile].map((M) =>
+      M.init(),
+    ),
+  );
+};

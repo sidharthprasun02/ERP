@@ -36,7 +36,7 @@ export default function Login({signup=false}) {
       <h2>{signup?"Create account":"Welcome back"}</h2>
       {signup?<p>Register as a student.</p>:<div className="os-switch" role="group" aria-label="Account role">
         {["student","faculty","admin"].map(r=><button type="button" key={r} aria-pressed={role===r}
-          onClick={()=>{setRole(r);setError("");}}>{r}</button>)}
+          onClick={()=>{setRole(r);setError("");}}>{r==="faculty"?"Teacher":r}</button>)}
       </div>}
       <label>Username<input name="username" autoComplete="username" placeholder="Enter your username" required/></label>
       {signup&&<><label>Email<input name="email" type="email" autoComplete="email" required/></label>

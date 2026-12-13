@@ -1,0 +1,77 @@
+import { Router } from "express";
+import { rateLimit } from "express-rate-limit";
+import { z } from "zod";
+import { validate, ok } from "../utils/http.js";
+import { authenticate, authorize, checkPermission, requireChanged } from "../middleware/auth.js";
+import { authController } from "../controllers/auth.js";
+import { roles } from "../config/permissions.js";
+import { registrar } from "./registrar.js";
+import { teaching } from "./teaching.js";
+
+const email = z.string().trim().email().max(254).toLowerCase();
+const secret = z
+  .string()
+  .min(1)
+  .max(72)
+  .refine((s) => Buffer.byteLength(s) <= 72, "Use at most 72 UTF-8 bytes.");
+const password = secret.refine((s) => s.trim().length >= 12, "Use at least 12 characters.");
+const body = (fields) => validate(z.object(fields).strict());
+const limit = (limit) =>
+  rateLimit({
+    windowMs: 15 * 60000,
+    limit,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    message: { success: false, error: { message: "Too many attempts. Try again in 15 minutes." } },
+  });
+export function routes(config) {
+  const router = Router(),
+    auth = authController(config),
+    signedIn = authenticate(config);
+  router.post("/auth/login", limit(10), body({ email, password: secret }), auth.login);
+  router.post("/auth/refresh", body({}), auth.refresh);
+  router.post("/auth/logout", body({}), auth.logout);
+  router.post("/auth/forgot-password", limit(5), body({ email }), auth.forgot);
+  router.post(
+    "/auth/reset-password",
+    limit(10),
+    body({ token: z.string().regex(/^[a-f0-9]{64}$/), password }),
+    auth.reset,
+  );
+  router.get("/auth/me", signedIn, auth.me);
+  router.post(
+    "/auth/change-password",
+    signedIn,
+    limit(10),
+    body({ currentPassword: secret, password }),
+    auth.changePassword,
+  );
+  router.use(signedIn, requireChanged);
+  router.use(registrar);
+  router.use(teaching);
+  router.get(
+    "/dashboard",
+    authorize(...roles),
+    checkPermission("dashboard", "read"),
+    (req, res) => {
+      ok(res, {
+        role: req.user.role,
+        lastUpdated: req.user.updatedAt,
+        sessionExpiresInMinutes: 15,
+      });
+    },
+  );
+  router.get(
+    "/settings",
+    authorize("super_admin"),
+    checkPermission("settings", "read"),
+    (req, res) =>
+      ok(res, {
+        accessMinutes: 15,
+        refreshDays: 7,
+        firstLoginChange: true,
+        secureCookies: config.production,
+      }),
+  );
+  return router;
+}

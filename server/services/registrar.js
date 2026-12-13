@@ -1,0 +1,158 @@
+import mongoose from "mongoose";
+import { User } from "../models/User.js";
+import { Attendance, Mark, Slot } from "../models/Teaching.js";
+import {
+  Department,
+  Program,
+  Course,
+  Enrollment,
+  profileModel,
+  resources,
+} from "../models/Academic.js";
+import { managedRoles } from "../config/permissions.js";
+import { rowScope } from "../middleware/auth.js";
+import { fail } from "../utils/http.js";
+
+export async function scope(actor, key) {
+  if (key === "users") {
+    const condition = { role: { $in: managedRoles[actor.role] || [] } };
+    if (actor.role === "hod") Object.assign(condition, rowScope(actor, key));
+    return condition;
+  }
+  if (actor.role === "hod" && key === "departments")
+    return { _id: rowScope(actor, key).department };
+  if (actor.role === "student" && key === "courses") {
+    const enrollment = await Enrollment.findOne({ student: actor._id });
+    if (!enrollment) return { _id: null };
+    const { program, semester, section, department, batch } = enrollment;
+    return { program, semester, section, department, batch };
+  }
+  return rowScope(actor, key);
+}
+export function populate(query, key) {
+  if (key !== "departments") query.populate("department", "name code");
+  if (["courses", "enrollments"].includes(key)) query.populate("program", "name code semesters");
+  if (key === "courses") query.populate("faculty", "name");
+  if (key === "enrollments") query.populate("student", "name email");
+  return query;
+}
+export async function withProfiles(rows) {
+  const output = new Map();
+  for (const Model of new Set(rows.map((r) => profileModel(r.role)))) {
+    const ids = rows.filter((r) => profileModel(r.role) === Model).map((r) => r._id);
+    for (const p of await Model.find({ user: { $in: ids } }).lean()) output.set(String(p.user), p);
+  }
+  return rows.map((r) => ({ ...r, profile: output.get(String(r._id)) || {} }));
+}
+const conflict = () => fail(409, "This record is in use. Reassign its linked records first.");
+export async function unused(key, id) {
+  if (
+    key === "courses" &&
+    ((await Slot.exists({ course: id })) ||
+      (await Attendance.exists({ course: id })) ||
+      (await Mark.exists({ course: id })))
+  )
+    conflict();
+  if (
+    key === "departments" &&
+    ((await Program.exists({ department: id })) || (await User.exists({ department: id })))
+  )
+    conflict();
+  if (
+    key === "programs" &&
+    ((await Course.exists({ program: id })) || (await Enrollment.exists({ program: id })))
+  )
+    conflict();
+  if (
+    key === "users" &&
+    ((await Course.exists({ faculty: id })) || (await Enrollment.exists({ student: id })))
+  )
+    conflict();
+}
+export async function prepare(key, input, actor, current) {
+  const data = { ...input };
+  if (key === "users") {
+    if (!managedRoles[actor.role]?.includes(data.role) || (current && current.role !== data.role))
+      fail(403, "This role cannot be assigned.");
+    if (actor.role === "hod" && String(actor.department) !== data.department)
+      fail(403, "Outside your department.");
+    if (current && String(current.department ?? "") !== String(data.department ?? ""))
+      await unused(key, current._id);
+  }
+  if (data.department && !(await Department.exists({ _id: data.department })))
+    fail(400, "Choose an existing department.");
+  if (key === "programs" && current) {
+    if (String(current.department) !== data.department) await unused(key, current._id);
+    if (
+      (await Course.exists({ program: current._id, semester: { $gt: data.semesters } })) ||
+      (await Enrollment.exists({ program: current._id, semester: { $gt: data.semesters } }))
+    )
+      conflict();
+  }
+  if (data.program) {
+    const program = await Program.findById(data.program);
+    if (!program || data.semester > program.semesters)
+      fail(400, "Choose a valid program and semester.");
+    data.department = program.department;
+    if (key === "courses" && current) {
+      const changed = (keys) => keys.some((k) => String(current[k]) !== String(data[k]));
+      if (
+        changed(["program", "batch", "semester", "section", "faculty"]) &&
+        (await Slot.exists({ course: current._id }))
+      )
+        fail(409, "Remove scheduled classes before changing the teacher or cohort.");
+      if (
+        changed(["program", "batch", "semester", "section", "credits", "code"]) &&
+        ((await Mark.exists({ course: current._id })) ||
+          (await Attendance.exists({ course: current._id })))
+      )
+        fail(409, "Existing academic records lock this course’s code, credits and cohort.");
+    }
+    if (key === "enrollments" && current && String(current.student) !== data.student)
+      fail(409, "Create a new enrollment for a different student.");
+    if (actor.role === "hod" && String(actor.department) !== String(data.department))
+      fail(403, "Outside your department.");
+    const role = key === "courses" ? "faculty" : "student";
+    if (!(await User.exists({ _id: data[role], role, active: true, department: data.department })))
+      fail(400, "Choose an active " + role + " account in this department.");
+  }
+  return data;
+}
+export async function savePerson(data, current, passwordHash) {
+  const { guardian, designation, phone, ...account } = data;
+  const user = current || new User({ ...account, passwordHash });
+  if (current) {
+    if (user.email !== account.email) {
+      user.credentialVersion++;
+      user.resetHash = undefined;
+      user.resetExpires = undefined;
+      user.resetRequestedAt = undefined;
+    }
+    user.set(account);
+  }
+  await user.save();
+  const details =
+    user.role === "student" ? { guardian } : { designation: designation || user.role };
+  await profileModel(user.role).findOneAndUpdate(
+    { user: user._id },
+    { $set: { phone, ...details } },
+    { upsert: true, runValidators: true },
+  );
+  return user;
+}
+// Serialize infrequent registry mutations so two transactions cannot orphan references.
+export async function mutate(fn) {
+  return mongoose.connection.transaction(async (session) => {
+    await mongoose.connection
+      .collection("erp_registry_lock")
+      .updateOne({ _id: "catalog" }, { $inc: { revision: 1 } }, { upsert: true, session });
+    return fn();
+  });
+}
+export async function target(key, id, actor) {
+  const query = resources[key].findOne({ $and: [{ _id: id }, await scope(actor, key)] });
+  if (key === "users") query.select("+credentialVersion");
+  const doc = await query;
+  if (!doc) fail(404, "Record unavailable.");
+  return doc;
+}

@@ -1,0 +1,4 @@
+Campus-OS-Phase-*.zip
+.vercel/
+.env*
+!.env.example

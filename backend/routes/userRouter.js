@@ -15,6 +15,12 @@ module.exports = (store, secret) => {
   routes.post("/signup", limit, c.signup);
   routes.post("/login", limit, c.login);
   routes.use(c.authenticate);
+  routes.use("/courses", require("./courses")(store, c.allow));
+  routes.delete("/notices/:id", c.allow("admin"), async (req,res)=>{
+    if (!await store.removeNotice(req.params.id))
+      return res.status(404).json({message:"Notice unavailable."});
+    res.sendStatus(204);
+  });
   routes.get("/me", c.me);
   routes.get("/notices", async (_, res) => res.json(await store.notices()));
   routes.post("/notices", c.allow("faculty", "admin"), c.publish);

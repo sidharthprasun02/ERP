@@ -1,0 +1,74 @@
+import { createRoot } from "react-dom/client";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import Provider from "./store/Provider";
+import { useAuth } from "./hooks/useAuth";
+import AccountForm from "./features/auth/AccountForm";
+import ProtectedRoute from "./routes/ProtectedRoute";
+import Shell from "./components/layout/Shell";
+import Teaching from "./features/teaching/Teaching";
+import { teachingMenu } from "./features/teaching/data";
+import Directory from "./features/registrar/Directory";
+import { registry } from "./features/registrar/resources";
+import { Dashboard, Profile, Access, SettingsPage } from "./pages/Workspace";
+import "./styles.css";
+// The portal uses short, static routes. Bound incoming paths before mounting Router v6.
+if (window.location.pathname.length > 512) {
+  window.history.replaceState(null, "", "/");
+}
+function App() {
+  const { user } = useAuth();
+  return (
+    <Routes>
+      {["login", "forgot-password", "reset-password"].map((mode) => (
+        <Route
+          key={mode}
+          path={"/" + mode}
+          element={
+            user && mode !== "reset-password" ? (
+              <Navigate to="/" replace />
+            ) : (
+              <AccountForm mode={mode} key={mode} />
+            )
+          }
+        />
+      ))}
+      <Route element={<ProtectedRoute allowTemporary />}>
+        <Route
+          path="/change-password"
+          element={<AccountForm key="change" mode="change-password" />}
+        />
+      </Route>
+      <Route element={<ProtectedRoute />}>
+        <Route element={<Shell />}>
+          <Route index element={<Dashboard />} />
+          {teachingMenu.map(([path, , , resource]) => (
+            <Route key={path} element={<ProtectedRoute resource={resource} />}>
+              <Route path={path} element={<Teaching key={resource} kind={resource} />} />
+            </Route>
+          ))}
+          <Route path="/profile" element={<Profile />} />
+          <Route path="/access" element={<Access />} />
+          {Object.keys(registry).map((resource) => (
+            <Route key={resource} element={<ProtectedRoute resource={resource} />}>
+              <Route
+                path={"/" + resource}
+                element={<Directory key={resource} resource={resource} />}
+              />
+            </Route>
+          ))}
+          <Route element={<ProtectedRoute roles={["super_admin"]} resource="settings" />}>
+            <Route path="/settings" element={<SettingsPage />} />
+          </Route>
+        </Route>
+      </Route>
+      <Route path="*" element={<Navigate replace to="/" />} />
+    </Routes>
+  );
+}
+createRoot(document.getElementById("root")).render(
+  <BrowserRouter>
+    <Provider>
+      <App />
+    </Provider>
+  </BrowserRouter>,
+);

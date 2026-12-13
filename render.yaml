@@ -2,19 +2,19 @@ services:
   - type: web
     name: campus-os-api
     runtime: node
-    rootDir: backend
+    rootDir: server
     plan: free
     buildCommand: npm ci --omit=dev
     startCommand: npm start
     healthCheckPath: /health
     envVars:
       - key: NODE_VERSION
-        value: "22"
+        value: "22.x"
       - key: NODE_ENV
         value: production
-      - key: JWT_SECRET_KEY
+      - key: JWT_SECRET
         generateValue: true
-      - key: MONGO_URL
+      - key: MONGODB_URI
         sync: false
       - key: CLIENT_ORIGIN
         sync: false

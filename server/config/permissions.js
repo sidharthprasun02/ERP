@@ -10,6 +10,8 @@ const base = {
 };
 const academic = { ...base, attendance: read, marks: read, assignments: read };
 const office = {
+  administration: teach,
+  performance: read,
   ...academic,
   users: manage,
   students: manage,
@@ -35,6 +37,7 @@ export const permissions = {
   },
   admin: office,
   hod: {
+    performance: read,
     ...academic,
     users: manage,
     departments: read,
@@ -47,7 +50,14 @@ export const permissions = {
     students: read,
     notices: manage,
   },
-  faculty: { ...academic, attendance: teach, marks: teach, assignments: manage, notices: manage },
+  faculty: {
+    ...academic,
+    performance: read,
+    attendance: teach,
+    marks: teach,
+    assignments: manage,
+    notices: manage,
+  },
   student: { ...academic, enrollments: read, fees: read, assignments: ["read", "submit"] },
   accountant: {
     profile: base.profile,

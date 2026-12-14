@@ -8,6 +8,8 @@ import { useAuth } from "../hooks/useAuth";
 import { roles, label } from "../utils/roles";
 import { api, message } from "../api/http";
 import { opsMenu, options } from "../features/operations/menu";
+import { academicMenu, academicHints } from "../features/academics/menu";
+import { Agenda } from "../features/academics/Performance";
 import { lazy, Suspense } from "react";
 const Insights = lazy(() => import("../features/operations/Insights"));
 function Remote({ path, children }) {
@@ -39,15 +41,18 @@ export function Dashboard() {
           <Suspense fallback={<p>Loading charts…</p>}>
             <Insights {...data} />
           </Suspense>
+          <Agenda {...data} />
           <div className="tiles">
-            {[...teachingMenu, ...opsMenu, ...menu]
+            {[...academicMenu, ...teachingMenu, ...opsMenu, ...menu]
               .filter((item) => can("read", item[3]))
               .map(([path, text, icon, key]) => (
                 <Link key={key} to={path}>
                   <Card>
                     {createElement(icon)}
                     <h2>{text}</h2>
-                    <p>{hints[key] || options[key]?.hint || registry[key].hint}</p>
+                    <p>
+                      {academicHints[key] || hints[key] || options[key]?.hint || registry[key].hint}
+                    </p>
                     <ArrowUpRight />
                   </Card>
                 </Link>
@@ -138,6 +143,12 @@ export function Profile() {
                 <>
                   <dt>Roll number</dt>
                   <dd>{user.enrollment.rollNumber}</dd>
+                  {user.enrollment.term && (
+                    <>
+                      <dt>Academic session</dt>
+                      <dd>{user.enrollment.term.name}</dd>
+                    </>
+                  )}
                   <dt>Program</dt>
                   <dd>{user.enrollment.program?.name}</dd>
                   <dt>Batch</dt>

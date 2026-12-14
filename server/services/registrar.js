@@ -35,7 +35,7 @@ export function populate(query, key) {
   if (key !== "departments") query.populate("department", "name code");
   if (["courses", "enrollments"].includes(key)) query.populate("program", "name code semesters");
   if (key === "courses") query.populate("faculty", "name");
-  if (key === "enrollments") query.populate("student", "name email");
+  if (key === "enrollments") query.populate("student", "name email").populate("term", "name");
   return query;
 }
 export async function withProfiles(rows) {
@@ -48,6 +48,11 @@ export async function withProfiles(rows) {
 }
 const conflict = () => fail(409, "This record is in use. Reassign its linked records first.");
 export async function unused(key, id) {
+  if (
+    key === "enrollments" &&
+    (await Enrollment.exists({ _id: id, "transitions.0": { $exists: true } }))
+  )
+    fail(409, "This enrollment has promotion history.");
   if (
     key === "courses" &&
     ((await Assignment.exists({ course: id })) || (await Notice.exists({ course: id })))
@@ -120,6 +125,14 @@ export async function prepare(key, input, actor, current) {
     }
     if (key === "enrollments" && current && String(current.student) !== data.student)
       fail(409, "Create a new enrollment for a different student.");
+    if (
+      key === "enrollments" &&
+      current?.term &&
+      (current.semester !== data.semester ||
+        String(current.program) !== data.program ||
+        current.batch !== data.batch)
+    )
+      fail(409, "Use semester promotion for a session-linked enrollment.");
     if (actor.role === "hod" && String(actor.department) !== String(data.department))
       fail(403, "Outside your department.");
     const role = key === "courses" ? "faculty" : "student";

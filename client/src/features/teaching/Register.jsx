@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Card, Button } from "../../components/ui";
+import { Card, Button, Modal } from "../../components/ui";
 import { api, message } from "../../api/http";
 import { useAuth } from "../../hooks/useAuth";
 import { useList, today } from "./data";
@@ -30,6 +30,26 @@ function Sheet({ course, kind, lock }) {
   const [history, open] = useState(false);
   const [busy, wait] = useState(false);
   const [problem, fail] = useState("");
+  const [fill, setFill] = useState("");
+  async function applyFill() {
+    wait(true);
+    fail("");
+    try {
+      const result = await api.post("/attendance/fill", {
+        course,
+        status: fill,
+        date: params.date,
+        period: Number(params.period),
+      });
+      announce(result.data.data.saved + " attendance records saved.");
+      reload();
+    } catch (err) {
+      fail(message(err));
+    } finally {
+      setFill("");
+      wait(false);
+    }
+  }
   const count = Object.keys(draft).length;
   const dirty = count > 0;
   const current = (r) => draft[r._id] || r;
@@ -166,6 +186,37 @@ function Sheet({ course, kind, lock }) {
         )}
       </Tools>
       <Card>
+        {attendance && edit && !dirty && data?.roster > 0 && !params.q && !params.filter && (
+          <div className="bulk-class">
+            <strong>All pages · unmarked only</strong>
+            {statuses.map((v) => (
+              <button key={v} disabled={busy} onClick={() => setFill(v)}>
+                {v}
+              </button>
+            ))}
+          </div>
+        )}
+        {fill && (
+          <Modal
+            title="Fill all unmarked rows?"
+            onClose={() => {
+              if (!busy) setFill("");
+            }}
+          >
+            <p>
+              Set every unmarked student in this course to {fill} for {params.date}, period{" "}
+              {params.period}. Saved statuses stay unchanged.
+            </p>
+            <div className="academic-actions">
+              <Button busy={busy} onClick={applyFill}>
+                Save across all pages
+              </Button>
+              <button disabled={busy} onClick={() => setFill("")}>
+                Cancel
+              </button>
+            </div>
+          </Modal>
+        )}
         <form onSubmit={submit}>
           <fieldset disabled={busy}>
             {attendance && edit && !!data?.items.length && (

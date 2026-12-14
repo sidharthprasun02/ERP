@@ -103,6 +103,7 @@ export const registry = {
     columns: {
       Student: (r) => r.student?.name,
       "Roll number": (r) => r.rollNumber,
+      Session: (r) => r.term?.name || "—",
       Program: (r) => r.program?.code,
       Batch: (r) => r.batch,
       Semester: (r) => r.semester,

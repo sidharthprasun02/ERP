@@ -125,6 +125,7 @@ export default function Directory({ resource }) {
     setBusy(true);
     try {
       if (modal.action === "Restore") await api.post(path + "/restore", {});
+      else if (modal.action === "Sign out") await api.post(path + "/revoke", {});
       else await api.delete(path, { data: {} });
       saved();
     } catch (e) {
@@ -143,6 +144,9 @@ export default function Directory({ resource }) {
       actions: (
         <div className="row-tools">
           {row.active !== false && <button onClick={() => open("Edit", row)}>Edit</button>}
+          {people && row.active && can("update", "administration") && (
+            <button onClick={() => open("Sign out", row)}>Sign out</button>
+          )}
           {can("delete", resource) && (
             <button
               onClick={() => open(people ? (row.active ? "Disable" : "Restore") : "Delete", row)}
@@ -305,11 +309,13 @@ export default function Directory({ resource }) {
             <div className="record-form">
               <strong>{modal.row.name || modal.row.rollNumber}</strong>
               <p>
-                {people
-                  ? modal.row.active
-                    ? "This immediately revokes sign-in access. You can restore the account later."
-                    : "This restores sign-in access."
-                  : "This permanently removes the record."}
+                {modal.action === "Sign out"
+                  ? "End this user's sessions on all devices and invalidate pending password reset links? Their password stays the same."
+                  : people
+                    ? modal.row.active
+                      ? "This immediately revokes sign-in access. You can restore the account later."
+                      : "This restores sign-in access."
+                    : "This permanently removes the record."}
               </p>
               {issue && <p role="alert">{issue}</p>}
               <div className="flex items-center justify-end gap-4">

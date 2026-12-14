@@ -117,6 +117,8 @@ export default function Operations({ kind, task, onBack, refresh }) {
           <button className="op-link" onClick={() => select(r)}>
             {student ? "View work" : "View submissions"}
           </button>
+          {can("update", "assignments") &&
+            action("Extend deadline", "deadline", "/assignments/" + r._id + "/deadline", r)}
           {!r.submitted && remove(r)}
         </div>
       ),

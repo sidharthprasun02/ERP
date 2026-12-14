@@ -24,6 +24,8 @@ export const options = {
   audit: {
     filters: [
       "fees",
+      "terms",
+      "administration",
       "assignments",
       "submissions",
       "notices",

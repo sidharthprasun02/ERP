@@ -61,6 +61,34 @@ All roles can view their dashboard and profile. See [central permissions](server
 
 ## API reference
 
+### Teacher and academic office workflows
+
+Faculty, HODs and administrators can open Performance for a current roster. The summary covers the whole class even when the table is filtered. Reviewed coursework is weighted by possible points. Missing work counts all posted assignments, including those still open. Attendance uses the existing 75% policy. In Attendance, clear search and filters to fill all unmarked rows for the selected date and period. This saves immediately after confirmation and never replaces an existing mark. Use the page controls to correct individual rows.
+
+Faculty and super admins can extend a deadline, including reopening a closed assignment. Students still have one submission per task. The overview shows the next five deadlines and pending review counts.
+
+Office admins and super admins can create campus-wide sessions in Academic office. Use one non-overlapping range per teaching term. Session dates follow India time. The portal permits new enrollments for current and upcoming sessions. Access starts immediately. Create the program first, then select Import students. Paste tab-separated rows or choose a UTF-8 CSV with the following column order and optional header.
+
+```csv
+name,email,rollNumber
+Anita Rao,anita@example.edu,CS001
+```
+
+Import up to 25 rows per request, one physical line per student, files up to 10 KB. The class uses one program code, batch year, semester and section. Review the roster before confirming. Creation is atomic. Deliver each temporary password privately and remove any downloaded copies. Previously registered students use Enrollment instead.
+
+Promote class moves the entire verified roster (1–200 students) forward exactly one semester, immediately, into the current session. Check eligibility before confirming and create the destination courses first. Changes to the previewed roster invalidate confirmation. Session-linked enrollments must progress into a later session. Existing enrollment records without a session can be promoted once into the current one. Prior attendance and exam records stay on their original courses. Current class assignments and timetable follow the new enrollment. There is no automatic rollback or eligibility decision.
+
+The Accounts sign-out action revokes sessions and pending reset links for managed users without disabling access. Use Disable to suspend the account. Confirmed changes appear in the audit log. The release adds collections and optional enrollment fields at startup. No seed or manual migration is needed.
+
+| Method | Additional paths under /api |
+|---|---|
+| GET | /performance?course=ID, /terms |
+| POST | /terms, /attendance/fill, /users/:id/revoke |
+| POST | /administration/import, /administration/promote (preview first, then include the returned digest in confirm) |
+| PATCH | /assignments/:id/deadline (previous and due dates) |
+
+### Core endpoints
+
 All application paths below start with /api. Send JSON and an exact allowed Origin for mutations. Authenticated requests use a bearer access token. Responses contain success and data or error.message.
 
 | Method | Paths |

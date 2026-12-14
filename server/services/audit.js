@@ -12,6 +12,7 @@ export async function logMutation(result) {
   const [resource, id, verb] = req.path.slice(1).split("/");
   const action =
     verb ||
+    (["administration", "attendance"].includes(resource) && id ? id : null) ||
     { PATCH: "update", DELETE: "delete" }[req.method] ||
     (["attendance", "marks"].includes(resource) ? "save" : "create");
   await Audit.create({
@@ -19,7 +20,7 @@ export async function logMutation(result) {
     name: req.user.name,
     resource,
     action,
-    target: id || result?.id || req.body.course,
+    target: result?.id || id || req.body.course,
     count: result?.saved || 1,
   });
 }

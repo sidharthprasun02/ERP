@@ -1,4 +1,6 @@
 import { can } from "../config/permissions.js";
+import { AcademicTerm, Enrollment } from "../models/Academic.js";
+import { User } from "../models/User.js";
 import { policy } from "../config/grading.js";
 import { Assignment, Invoice, Notice, Submission } from "../models/Operations.js";
 import { Attendance, Mark } from "../models/Teaching.js";
@@ -8,10 +10,44 @@ export async function overview(user) {
     charts = [];
   const allowed = (resource) => can(user.role, resource, "read");
   const student = user.role === "student";
+  let deadlines = [],
+    currentTerm;
+  if (allowed("administration")) {
+    const now = today();
+    currentTerm = await AcademicTerm.findOne({ start: { $lte: now }, end: { $gte: now } }).lean();
+    metrics.Enrollments = await Enrollment.countDocuments();
+    metrics["Active faculty"] = await User.countDocuments({ role: "faculty", active: true });
+    metrics["First login pending"] = await User.countDocuments({
+      active: true,
+      mustChangePassword: true,
+    });
+  }
   if (allowed("assignments")) {
     const ids = await courseIds(user);
     const records = student ? { student: user._id } : { course: { $in: ids } };
     metrics["Courses"] = ids.length;
+    if (allowed("performance")) {
+      deadlines = await Assignment.find({ course: { $in: ids }, due: { $gte: today() } })
+        .sort({ due: 1, _id: 1 })
+        .limit(5)
+        .select("title due course")
+        .populate("course", "code section semester")
+        .lean();
+      const work = await Submission.aggregate([
+        { $match: { assignment: { $in: deadlines.map((t) => t._id) } } },
+        {
+          $group: {
+            _id: "$assignment",
+            count: { $sum: 1 },
+            reviewed: { $sum: { $cond: [{ $isNumber: "$score" }, 1, 0] } },
+          },
+        },
+      ]);
+      for (const task of deadlines) {
+        const counts = work.find((w) => String(w._id) === String(task._id));
+        task.pending = (counts?.count || 0) - (counts?.reviewed || 0);
+      }
+    }
     if (student) {
       const assignments = await Assignment.distinct("_id", {
         course: { $in: ids },
@@ -92,5 +128,5 @@ export async function overview(user) {
     });
   }
   metrics.Notices = await Notice.countDocuments(await noticesFor(user));
-  return { metrics, charts };
+  return { metrics, charts, deadlines, currentTerm };
 }

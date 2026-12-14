@@ -39,6 +39,7 @@ const schemas = {
   assignments: { title, body, due, maximum: z.coerce.number().int().min(1).max(1000) },
   submit: { body },
   review: { score: z.coerce.number().int().min(0), feedback: body },
+  deadline: { due },
   remove: {},
 };
 const verbs = {
@@ -48,6 +49,7 @@ const verbs = {
   notices: "Publish notice",
   submit: "Submit answer",
   review: "Save review",
+  deadline: "Extend deadline",
   remove: "Remove",
 };
 function Department({ field }) {
@@ -131,16 +133,19 @@ export default function Form({ mode, path, row, task, done }) {
     if (mode === "assignments" || (mode === "notices" && audience === "course"))
       data.course = course;
     if (mode === "review") data.version = row.__v;
+    if (mode === "deadline") data.previous = row.due;
     try {
       await api.request({
         url: path,
-        method: mode === "remove" ? "delete" : mode === "review" ? "patch" : "post",
+        method:
+          mode === "remove" ? "delete" : ["review", "deadline"].includes(mode) ? "patch" : "post",
         data,
       });
       announce(
         {
           remove: "Record removed",
           review: "Review saved",
+          deadline: "Deadline extended.",
           submit: "Answer submitted",
           payments: "Payment recorded",
           fees: "Invoice issued",
@@ -205,6 +210,14 @@ export default function Form({ mode, path, row, task, done }) {
                 ? "Your answer · one submission only"
                 : "Message",
           )}
+        {mode === "deadline" && (
+          <>
+            <p>
+              {row.title} · Current deadline {row.due}
+            </p>
+            {input("due", "New deadline (IST)", { type: "date", min: today() })}
+          </>
+        )}
         {["fees", "assignments"].includes(mode) &&
           input("due", "Due date (IST)", {
             type: "date",

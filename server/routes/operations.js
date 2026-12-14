@@ -21,6 +21,8 @@ const resources = {
   audit: [
     [
       "fees",
+      "terms",
+      "administration",
       "notices",
       "assignments",
       "submissions",

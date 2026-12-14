@@ -5,11 +5,13 @@ import { useAuth } from "../../hooks/useAuth";
 import { message } from "../../api/http";
 import { roles } from "../../utils/roles";
 import { menu } from "../../features/registrar/resources";
+import { academicMenu } from "../../features/academics/menu";
 import { teachingMenu } from "../../features/teaching/data";
 import { opsMenu } from "../../features/operations/menu";
 import { Brand, Modal, Button } from "../ui";
 const links = [
   ["/", "Overview", LayoutDashboard, "dashboard"],
+  ...academicMenu,
   ...teachingMenu,
   ...opsMenu,
   ...menu,

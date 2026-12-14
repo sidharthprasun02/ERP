@@ -7,6 +7,7 @@ import { authController } from "../controllers/auth.js";
 import { roles } from "../config/permissions.js";
 import { registrar } from "./registrar.js";
 import { teaching } from "./teaching.js";
+import { academics } from "./academics.js";
 import { track } from "../services/audit.js";
 import { operations } from "./operations.js";
 import { overview } from "../services/overview.js";
@@ -51,6 +52,7 @@ export function routes(config) {
   );
   router.use(signedIn, requireChanged, track);
   router.use(operations);
+  router.use(academics);
   router.use(registrar);
   router.use(teaching);
   router.get(

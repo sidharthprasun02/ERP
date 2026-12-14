@@ -42,12 +42,19 @@ export const Course = model(
   },
   [{ program: 1, batch: 1, semester: 1, section: 1, code: 1 }],
 );
+export const AcademicTerm = model("AcademicTerm", { name: text, start: text, end: text }, [
+  { name: 1 },
+]);
 export const Enrollment = model(
   "Enrollment",
   {
     ...cohort,
     student: ref("User"),
     rollNumber: code,
+    term: { type: Schema.Types.ObjectId, ref: "AcademicTerm", index: true },
+    transitions: [
+      { from: Number, to: Number, term: ref("AcademicTerm"), actor: ref("User"), date: Date },
+    ],
   },
   [{ rollNumber: 1 }, { student: 1 }],
 );
@@ -78,8 +85,8 @@ export const initAcademic = async () => {
   await initTeaching();
   await initOperations();
   return Promise.all(
-    [...Object.values(resources), StudentProfile, FacultyProfile, AdminProfile].map((M) =>
-      M.init(),
+    [...Object.values(resources), AcademicTerm, StudentProfile, FacultyProfile, AdminProfile].map(
+      (M) => M.init(),
     ),
   );
 };

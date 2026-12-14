@@ -236,3 +236,77 @@ test("targeted notices and transaction audit", async () => {
   expect((await get("admin", "audit?filter=notices")).total).toBe(2);
   expect((await get("student", "dashboard")).metrics.Notices).toBe(1);
 });
+test("class-wide attendance fills only missing records and performance stays course scoped", async () => {
+  const data = { course: c1, date: "2020-02-03", period: 14 };
+  await call("faculty", "post", "attendance", {
+    ...data,
+    rows: [{ student: users.student, version: null, status: "Excused" }],
+  }).expect(200);
+  const fill = (role) => call(role, "post", "attendance/fill", { ...data, status: "Present" });
+  await fill("student").expect(403);
+  await fill("faculty2").expect(404);
+  expect((await fill("faculty").expect(200)).body.data.saved).toBe(1);
+  await fill("faculty").expect(409);
+  const rows = await get(
+    "faculty",
+    "attendance?course=" + c1 + "&date=" + data.date + "&period=14",
+  );
+  expect(rows.items.find((x) => String(x._id) === users.student).status).toBe("Excused");
+  await call("faculty2", "get", "performance?course=" + c1).expect(404);
+  await call("student", "get", "performance?course=" + c1).expect(403);
+  expect((await get("faculty", "performance?course=" + c1)).stats.students).toBe(2);
+});
+test("only the assigned teacher can extend a deadline, and stale edits fail", async () => {
+  const id = (
+    await call("faculty", "post", "assignments", {
+      course: c1,
+      title: "Deadline test",
+      body: "Read",
+      due: "2098-01-01",
+      maximum: 20,
+    })
+  ).body.data.id;
+  const change = (role) =>
+    call(role, "patch", "assignments/" + id + "/deadline", {
+      previous: "2098-01-01",
+      due: "2098-01-02",
+    });
+  await change("faculty2").expect(404);
+  await change("faculty").expect(200);
+  await change("faculty").expect(409);
+  expect((await get("faculty", "dashboard")).deadlines.some((d) => d._id === id)).toBe(true);
+});
+test("session validation, atomic student import and guarded promotion", async () => {
+  const term = { name: "Current", start: "2020-01-01", end: "2090-01-01" };
+  await call("faculty", "post", "terms", term).expect(403);
+  const id = (await call("admin", "post", "terms", term).expect(200)).body.data.id;
+  await call("admin", "post", "terms", { ...term, name: "Conflict" }).expect(409);
+  const group = { code: "BT", section: "D", batch: 2026, semester: 1, term: id };
+  const input = {
+    ...group,
+    rows: [{ name: "Demo Student", email: "import@college.test", rollNumber: "ABC" }],
+  };
+  const save = (payload) => call("admin", "post", "administration/import", payload);
+  await call("hod", "post", "administration/import", input).expect(403);
+  const preview = (await save(input).expect(200)).body.data;
+  expect(await User.exists({ email: input.rows[0].email })).toBeNull();
+  await save({ ...input, section: "E", confirm: preview.digest }).expect(409);
+  const imported = (await save({ ...input, confirm: preview.digest }).expect(200)).body.data;
+  expect(imported.credentials).toHaveLength(1);
+  await save(input).expect(409);
+  const promote = (payload) => call("admin", "post", "administration/promote", payload);
+  await promote(group).expect(409);
+  const old = { ...group, section: "A" };
+  const roster = (await promote(old).expect(200)).body.data;
+  await promote({ ...old, confirm: roster.digest }).expect(200);
+  expect(await Enrollment.countDocuments({ semester: 2, term: id })).toBe(2);
+  expect((await get("student", "profile")).enrollment.term.name).toBe("Current");
+  expect((await get("admin", "audit?filter=administration")).total).toBe(2);
+  await promote({ ...old, confirm: roster.digest }).expect(400);
+});
+test("office can revoke student access but cannot target super admins", async () => {
+  const revoke = (id) => call("admin", "post", "users/" + id + "/revoke", {});
+  await revoke(users.super_admin).expect(404);
+  await revoke(users.student2).expect(200);
+  await call("student2", "get", "profile").expect(401);
+});

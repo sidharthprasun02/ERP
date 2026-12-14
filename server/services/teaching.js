@@ -6,7 +6,12 @@ import { scope, target, mutate } from "./registrar.js";
 import { grade, attendanceSummary, average, policy } from "../config/grading.js";
 import { fail } from "../utils/http.js";
 
-const cohort = ({ program, batch, semester, section }) => ({ program, batch, semester, section });
+export const cohort = ({ program, batch, semester, section }) => ({
+  program,
+  batch,
+  semester,
+  section,
+});
 const literal = (q) => new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
 export function pageOf(items, { page, size, sort, order }) {
   const direction = order === "desc" ? -1 : 1;
@@ -18,7 +23,7 @@ export function pageOf(items, { page, size, sort, order }) {
   );
   return { items: items.slice((page - 1) * size, page * size), total: items.length, page, size };
 }
-async function summaries(filter, key) {
+export async function summaries(filter, key) {
   const rows = await Attendance.aggregate([
     { $match: filter },
     { $group: { _id: { id: "$" + key, status: "$status" }, count: { $sum: 1 } } },

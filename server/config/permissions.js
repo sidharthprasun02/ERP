@@ -45,9 +45,9 @@ export const permissions = {
     timetable: manage,
     reports: read,
     students: read,
-    notices: teach,
+    notices: manage,
   },
-  faculty: { ...academic, attendance: teach, marks: teach, assignments: manage, notices: teach },
+  faculty: { ...academic, attendance: teach, marks: teach, assignments: manage, notices: manage },
   student: { ...academic, enrollments: read, fees: read, assignments: ["read", "submit"] },
   accountant: {
     profile: base.profile,

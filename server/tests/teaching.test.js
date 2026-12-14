@@ -161,3 +161,78 @@ test("weekly timetable rejects room, cohort and faculty overlaps but allows adja
   await call("hod", "delete", "timetable/" + first.id, { version: 0 }).expect(409);
   await call("hod", "delete", "timetable/" + first.id, { version: 1 }).expect(200);
 });
+test("submission privacy, course ownership, bounded grades and optimistic review", async () => {
+  const task = {
+    course: c1,
+    title: "Loops",
+    body: "Explain a loop.",
+    due: "2099-01-01",
+    maximum: 10,
+  };
+  await call("faculty2", "post", "assignments", task).expect(404);
+  const { id } = (await call("faculty", "post", "assignments", task).expect(201)).body.data;
+  const path = "assignments/" + id + "/submit";
+  const answer = { body: "Repeat until done." };
+  const result = (await call("student", "post", path, answer).expect(201)).body.data;
+  await call("student", "post", path, answer).expect(409);
+  const view = "submissions?assignment=" + id;
+  expect((await get("student2", view)).total).toBe(0);
+  const review = (role, score) =>
+    call(role, "patch", "submissions/" + result.id + "/review", {
+      score,
+      feedback: "Good",
+      version: 0,
+    });
+  await review("faculty2", 8).expect(404);
+  await review("faculty", 11).expect(400);
+  await review("faculty", 0).expect(200);
+  await review("faculty", 9).expect(409);
+  expect((await get("student", view)).items[0].score).toBe(0);
+  await call("faculty", "delete", "assignments/" + id, {}).expect(409);
+});
+test("receipts, overpayment, duplicate protection and private fee balances", async () => {
+  const invoice = {
+    email: "student@college.test",
+    title: "Lab fee",
+    amount: 10000,
+    due: "2020-01-01",
+  };
+  await call("admin", "post", "fees", {
+    ...invoice,
+    lines: [{ label: "Tuition", amount: 1 }],
+  }).expect(400);
+  invoice.lines = [{ label: "Lab", amount: 10000 }];
+  const { id } = (await call("accountant", "post", "fees", invoice).expect(201)).body.data;
+  const pay = (amount, reference) =>
+    call("accountant", "post", "fees/" + id + "/payments", { amount, reference });
+  await pay(4000, "ABC").expect(201);
+  const other = (
+    await call("admin", "post", "fees", { ...invoice, email: "student2@college.test" }).expect(201)
+  ).body.data;
+  await call("accountant", "post", "fees/" + other.id + "/payments", {
+    amount: 100,
+    reference: "abc",
+  }).expect(409);
+  await call("admin", "delete", "fees/" + other.id, {}).expect(200);
+  await pay(4000, "ABC").expect(409);
+  await pay(7000, "XYZ").expect(409);
+  expect((await get("student", "fees?filter=Overdue")).items[0].paid).toBe(4000);
+  expect((await get("student2", "fees")).total).toBe(0);
+  await pay(6000, "DEF").expect(201);
+  expect((await get("student", "fees?filter=Paid")).total).toBe(1);
+  await call("admin", "delete", "fees/" + id, {}).expect(409);
+  await call("faculty", "get", "fees").expect(403);
+  expect((await get("accountant", "dashboard")).charts[0].points[0].value).toBe(100);
+});
+test("targeted notices and transaction audit", async () => {
+  const data = { title: "Class update", body: "See you on Monday" };
+  await call("faculty", "post", "notices", data).expect(403);
+  await call("faculty", "post", "notices", { ...data, course: c3 }).expect(201);
+  expect((await get("student", "notices")).total).toBe(0);
+  await call("admin", "post", "notices", { ...data, batch: 2026, role: "student" }).expect(201);
+  expect((await get("student", "notices?q=Class")).total).toBe(1);
+  expect((await get("accountant", "notices")).total).toBe(0);
+  await call("faculty", "get", "audit").expect(403);
+  expect((await get("admin", "audit?filter=notices")).total).toBe(2);
+  expect((await get("student", "dashboard")).metrics.Notices).toBe(1);
+});

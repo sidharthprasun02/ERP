@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import { randomBytes } from "node:crypto";
 import { seedAccounts } from "./accounts.js";
 import { seedTeaching } from "./teaching.js";
+import { seedOperations } from "./operations.js";
 import { config } from "../config/env.js";
 import { createApp } from "../app.js";
 if (process.env.NODE_ENV === "production" || process.env.RENDER)
@@ -17,6 +18,7 @@ const settings = config({
 await mongoose.connect(settings.MONGODB_URI);
 await seedAccounts();
 await seedTeaching();
+await seedOperations();
 const server = createApp(settings).listen(settings.PORT, "127.0.0.1", () =>
   console.log("Demo API ready on", settings.PORT),
 );

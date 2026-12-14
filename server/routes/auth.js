@@ -7,6 +7,9 @@ import { authController } from "../controllers/auth.js";
 import { roles } from "../config/permissions.js";
 import { registrar } from "./registrar.js";
 import { teaching } from "./teaching.js";
+import { track } from "../services/audit.js";
+import { operations } from "./operations.js";
+import { overview } from "../services/overview.js";
 
 const email = z.string().trim().email().max(254).toLowerCase();
 const secret = z
@@ -46,15 +49,17 @@ export function routes(config) {
     body({ currentPassword: secret, password }),
     auth.changePassword,
   );
-  router.use(signedIn, requireChanged);
+  router.use(signedIn, requireChanged, track);
+  router.use(operations);
   router.use(registrar);
   router.use(teaching);
   router.get(
     "/dashboard",
     authorize(...roles),
     checkPermission("dashboard", "read"),
-    (req, res) => {
+    async (req, res) => {
       ok(res, {
+        ...(await overview(req.user)),
         role: req.user.role,
         lastUpdated: req.user.updatedAt,
         sessionExpiresInMinutes: 15,

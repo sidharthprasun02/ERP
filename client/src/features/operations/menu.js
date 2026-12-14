@@ -1,0 +1,52 @@
+import { BookOpenCheck, ReceiptText, Megaphone, History } from "lucide-react";
+export const opsMenu = [
+  ["/assignments", "Assignments", BookOpenCheck, "assignments"],
+  ["/fees", "Fees", ReceiptText, "fees"],
+  ["/notices", "Notices", Megaphone, "notices"],
+  ["/audit", "Audit log", History, "audit"],
+];
+export const options = {
+  assignments: {
+    filters: ["Open", "Closed"],
+    sorts: { due: "Deadline", title: "Title" },
+    hint: "Classwork, submissions and feedback.",
+  },
+  fees: {
+    filters: ["Paid", "Pending", "Overdue"],
+    sorts: { amount: "Amount", due: "Due date", title: "Fee" },
+    hint: "Balances, payment records and receipts.",
+  },
+  notices: {
+    filters: ["General", "Course"],
+    sorts: { title: "Title" },
+    hint: "Announcements for your campus and classes.",
+  },
+  audit: {
+    filters: [
+      "fees",
+      "assignments",
+      "submissions",
+      "notices",
+      "departments",
+      "courses",
+      "users",
+      "programs",
+      "enrollments",
+      "attendance",
+      "marks",
+      "timetable",
+    ],
+    sorts: { resource: "Area", name: "Person" },
+    hint: "Changes to college records.",
+  },
+  submissions: { filters: ["Pending", "Reviewed"], sorts: { score: "Score" } },
+};
+export const money = (n) =>
+  new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(n / 100);
+export const date = (d) =>
+  new Date(d).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Kolkata",
+  });

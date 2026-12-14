@@ -1,4 +1,6 @@
 import mongoose from "mongoose";
+import { Assignment, Notice } from "../models/Operations.js";
+import { logMutation } from "./audit.js";
 import { User } from "../models/User.js";
 import { Attendance, Mark, Slot } from "../models/Teaching.js";
 import {
@@ -46,6 +48,12 @@ export async function withProfiles(rows) {
 }
 const conflict = () => fail(409, "This record is in use. Reassign its linked records first.");
 export async function unused(key, id) {
+  if (
+    key === "courses" &&
+    ((await Assignment.exists({ course: id })) || (await Notice.exists({ course: id })))
+  )
+    conflict();
+  if (key === "departments" && (await Notice.exists({ department: id }))) conflict();
   if (
     key === "courses" &&
     ((await Slot.exists({ course: id })) ||
@@ -103,7 +111,9 @@ export async function prepare(key, input, actor, current) {
         fail(409, "Remove scheduled classes before changing the teacher or cohort.");
       if (
         changed(["program", "batch", "semester", "section", "credits", "code"]) &&
-        ((await Mark.exists({ course: current._id })) ||
+        ((await Assignment.exists({ course: current._id })) ||
+          (await Notice.exists({ course: current._id })) ||
+          (await Mark.exists({ course: current._id })) ||
           (await Attendance.exists({ course: current._id })))
       )
         fail(409, "Existing academic records lock this course’s code, credits and cohort.");
@@ -146,7 +156,9 @@ export async function mutate(fn) {
     await mongoose.connection
       .collection("erp_registry_lock")
       .updateOne({ _id: "catalog" }, { $inc: { revision: 1 } }, { upsert: true, session });
-    return fn();
+    const result = await fn();
+    await logMutation(result);
+    return result;
   });
 }
 export async function target(key, id, actor) {

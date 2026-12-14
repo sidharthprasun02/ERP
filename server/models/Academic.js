@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 mongoose.set("transactionAsyncLocalStorage", true);
 import { User } from "./User.js";
 import { initTeaching } from "./Teaching.js";
+import { initOperations } from "./Operations.js";
 const { Schema } = mongoose;
 const ref = (model) => ({
   type: Schema.Types.ObjectId,
@@ -75,6 +76,7 @@ export const resources = {
 };
 export const initAcademic = async () => {
   await initTeaching();
+  await initOperations();
   return Promise.all(
     [...Object.values(resources), StudentProfile, FacultyProfile, AdminProfile].map((M) =>
       M.init(),

@@ -1,0 +1,79 @@
+import mongoose from "mongoose";
+import { roles } from "../config/permissions.js";
+const { Schema } = mongoose;
+const ref = (ref, required = true) => ({ type: Schema.Types.ObjectId, ref, required, index: true });
+const line = (maxlength = 120) => ({ type: String, required: true, trim: true, maxlength });
+const money = {
+  type: Number,
+  required: true,
+  min: 1,
+  max: 1000000000,
+  validate: Number.isSafeInteger,
+};
+const publication = { title: line(), body: line(3000), author: ref("User") };
+function model(name, fields, unique) {
+  const schema = new Schema(fields, { timestamps: true, strict: "throw" });
+  schema.index({ createdAt: -1 });
+  if (unique) schema.index(unique, { unique: true });
+  return mongoose.model(name, schema, "erp_" + name.toLowerCase());
+}
+export const Assignment = model(
+  "Assignment",
+  {
+    ...publication,
+    course: ref("Course"),
+    due: line(10),
+    maximum: { type: Number, required: true, min: 1, max: 1000 },
+  },
+  { course: 1, title: 1 },
+);
+export const Submission = model(
+  "Submission",
+  {
+    assignment: ref("Assignment"),
+    student: ref("User"),
+    body: line(3000),
+    score: { type: Number, min: 0, max: 1000 },
+    feedback: String,
+    reviewer: ref("User", false),
+  },
+  { assignment: 1, student: 1 },
+);
+export const Notice = model("Notice", {
+  ...publication,
+  course: ref("Course", false),
+  department: ref("Department", false),
+  role: { type: String, enum: roles },
+  batch: Number,
+});
+export const Invoice = model(
+  "Invoice",
+  {
+    title: line(),
+    student: ref("User"),
+    due: line(10),
+    amount: money,
+    lines: [{ label: line(64), amount: money }],
+    paid: { type: Number, min: 0, default: 0 },
+    payments: [
+      {
+        amount: money,
+        reference: line(64),
+        receivedBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
+        date: { type: Date, default: Date.now },
+      },
+    ],
+  },
+  { student: 1, title: 1 },
+);
+Invoice.schema.index({ "payments.reference": 1 }, { unique: true, sparse: true });
+export const Audit = model("Audit", {
+  actor: ref("User"),
+  name: line(),
+  action: line(),
+  resource: line(),
+  target: line(),
+  count: Number,
+});
+export const initOperations = () =>
+  Promise.all([Assignment, Submission, Notice, Invoice, Audit].map((m) => m.init()));

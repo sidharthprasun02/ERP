@@ -6,10 +6,12 @@ import { message } from "../../api/http";
 import { roles } from "../../utils/roles";
 import { menu } from "../../features/registrar/resources";
 import { teachingMenu } from "../../features/teaching/data";
+import { opsMenu } from "../../features/operations/menu";
 import { Brand, Modal, Button } from "../ui";
 const links = [
   ["/", "Overview", LayoutDashboard, "dashboard"],
   ...teachingMenu,
+  ...opsMenu,
   ...menu,
   ["/profile", "My profile", UserRound, "profile"],
   ["/access", "Permissions", ShieldCheck, "profile"],

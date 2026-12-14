@@ -1,0 +1,25 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+import { Audit } from "../models/Operations.js";
+const context = new AsyncLocalStorage();
+export function track(req, res, next) {
+  if (req.method === "GET") return next();
+  context.run(req, next);
+}
+// Called inside the same transaction as each domain mutation. Never persist request bodies.
+export async function logMutation(result) {
+  const req = context.getStore();
+  if (!req) return;
+  const [resource, id, verb] = req.path.slice(1).split("/");
+  const action =
+    verb ||
+    { PATCH: "update", DELETE: "delete" }[req.method] ||
+    (["attendance", "marks"].includes(resource) ? "save" : "create");
+  await Audit.create({
+    actor: req.user._id,
+    name: req.user.name,
+    resource,
+    action,
+    target: id || result?.id || req.body.course,
+    count: result?.saved || 1,
+  });
+}

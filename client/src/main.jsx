@@ -11,6 +11,8 @@ import Directory from "./features/registrar/Directory";
 import { registry } from "./features/registrar/resources";
 import { Dashboard, Profile, Access, SettingsPage } from "./pages/Workspace";
 import "./styles.css";
+import Operations from "./features/operations/Operations";
+import { opsMenu } from "./features/operations/menu";
 // The portal uses short, static routes. Bound incoming paths before mounting Router v6.
 if (window.location.pathname.length > 512) {
   window.history.replaceState(null, "", "/");
@@ -41,6 +43,11 @@ function App() {
       <Route element={<ProtectedRoute />}>
         <Route element={<Shell />}>
           <Route index element={<Dashboard />} />
+          {opsMenu.map(([path, , , resource]) => (
+            <Route key={resource} element={<ProtectedRoute resource={resource} />}>
+              <Route path={path} element={<Operations kind={resource} key={resource} />} />
+            </Route>
+          ))}
           {teachingMenu.map(([path, , , resource]) => (
             <Route key={path} element={<ProtectedRoute resource={resource} />}>
               <Route path={path} element={<Teaching key={resource} kind={resource} />} />

@@ -43,6 +43,7 @@ export async function renew() {
   return pending;
 }
 api.interceptors.request.use((config) => {
+  config.sessionAccount = account;
   if (token) config.headers.Authorization = "Bearer " + token;
   return config;
 });
@@ -53,6 +54,7 @@ api.interceptors.response.use(
     if (
       error.response?.status !== 401 ||
       !request ||
+      request.sessionAccount !== account ||
       request.retry ||
       !token ||
       [

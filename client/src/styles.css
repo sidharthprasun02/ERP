@@ -249,6 +249,8 @@ dialog {
   top: 68px;
   width: 240px;
   min-height: calc(100dvh - 68px);
+  max-height: calc(100dvh - 68px);
+  overflow-y: auto;
   border-right: 1px solid var(--line);
   padding: 36px 18px;
   transition: width 0.2s ease;

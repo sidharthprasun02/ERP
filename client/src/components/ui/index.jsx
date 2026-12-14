@@ -29,11 +29,11 @@ export function Input({ label, field, error, ...props }) {
     </label>
   );
 }
-export function Select({ label, options, ...props }) {
+export function Select({ label, options, field, ...props }) {
   return (
     <label className="field">
       {label}
-      <select {...props}>
+      <select {...field} {...props}>
         {options.map(({ value, label }) => (
           <option key={value} value={value}>
             {label}
@@ -67,7 +67,9 @@ export function Table({ columns, rows, caption }) {
           {rows.map((row) => (
             <tr key={row.id}>
               {columns.map((c) => (
-                <td key={c.key}>{row[c.key]}</td>
+                <td key={c.key} data-label={c.label}>
+                  {row[c.key]}
+                </td>
               ))}
             </tr>
           ))}

@@ -7,6 +7,9 @@ import { Card, Badge, EmptyState, Skeleton, Table } from "../components/ui";
 import { useAuth } from "../hooks/useAuth";
 import { roles, label } from "../utils/roles";
 import { api, message } from "../api/http";
+import { opsMenu, options } from "../features/operations/menu";
+import { lazy, Suspense } from "react";
+const Insights = lazy(() => import("../features/operations/Insights"));
 function Remote({ path, children }) {
   const [data, set] = useState(null),
     [error, fail] = useState("");
@@ -33,15 +36,18 @@ export function Dashboard() {
           <Badge>{role}</Badge>
           <h1>{heading}</h1>
           <p>Welcome, {user.name}.</p>
+          <Suspense fallback={<p>Loading charts…</p>}>
+            <Insights {...data} />
+          </Suspense>
           <div className="tiles">
-            {[...teachingMenu, ...menu]
+            {[...teachingMenu, ...opsMenu, ...menu]
               .filter((item) => can("read", item[3]))
               .map(([path, text, icon, key]) => (
                 <Link key={key} to={path}>
                   <Card>
                     {createElement(icon)}
                     <h2>{text}</h2>
-                    <p>{hints[key] || registry[key].hint}</p>
+                    <p>{hints[key] || options[key]?.hint || registry[key].hint}</p>
                     <ArrowUpRight />
                   </Card>
                 </Link>

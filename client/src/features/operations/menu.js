@@ -12,9 +12,9 @@ export const options = {
     hint: "Classwork, submissions and feedback.",
   },
   fees: {
-    filters: ["Paid", "Pending", "Overdue"],
+    filters: ["Paid", "Pending", "Overdue", "Transfers", "Scholarships"],
     sorts: { amount: "Amount", due: "Due date", title: "Fee" },
-    hint: "Balances, payment records and receipts.",
+    hint: "Balances, transfer verification and scholarships. Filter by Transfers or Scholarships to find pending requests.",
   },
   notices: {
     filters: ["General", "Course"],

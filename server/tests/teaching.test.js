@@ -224,6 +224,71 @@ test("receipts, overpayment, duplicate protection and private fee balances", asy
   await call("faculty", "get", "fees").expect(403);
   expect((await get("accountant", "dashboard")).charts[0].points[0].value).toBe(100);
 });
+test("finance separates verified transfers from scholarships and restricts decisions", async () => {
+  const { id } = (
+    await call("admin", "post", "fees", {
+      email: "student@college.test",
+      amount: 25000,
+      title: "Hostel deposit",
+      due: "2024-08-20",
+    }).expect(201)
+  ).body.data;
+  const path = "fees/" + id + "/";
+  const apply = (role, kind, amount, detail) =>
+    call(role, "post", path + "request", { kind, amount, detail });
+  await apply("student2", "Transfer", 10000, "UTR0001").expect(404);
+  await apply("student", "Transfer", 10000, "utr0001").expect(201);
+  await apply("student", "Transfer", 10000, "UTR0001").expect(409);
+  await apply("student", "Scholarship", 15000, "Merit scheme").expect(201);
+  const row = (await get("accountant", "fees?filter=Scholarships")).items[0];
+  expect(row.paid).toBe(0);
+  const review = (role, n) =>
+    call(role, "post", path + "review", {
+      request: row.requests[n]._id,
+      approve: true,
+      decision: "Verified by office",
+    });
+  await review("student", 0).expect(403);
+  await review("accountant", 0).expect(201);
+  await review("admin", 0).expect(409);
+  await review("admin", 1).expect(201);
+  await call("student", "get", "fees/report").expect(403);
+  const totals = (await get("accountant", "fees/report")).invoices.find((m) => m._id === "2024-08");
+  expect(totals).toMatchObject({ paid: 10000, scholarships: 15000, outstanding: 0, overdue: 0 });
+  expect((await get("student", "fees?filter=Paid&q=Hostel")).items[0].payments[0].reference).toBe(
+    "UTR0001",
+  );
+  await call("admin", "post", path + "payments", { amount: 1, reference: "EXTRA" }).expect(409);
+});
+test("simulated checkout is disabled normally and restricted to disposable demo invoices", async () => {
+  const { id } = (
+    await call("admin", "post", "fees", {
+      email: "student@college.test",
+      title: "Demo checkout",
+      amount: 2000,
+      due: "2025-09-01",
+    }).expect(201)
+  ).body.data;
+  const path = "fees/" + id + "/demo-checkout";
+  const payload = {
+    amount: 500,
+    outcome: "Success",
+    attempt: "14973a43-6746-423f-b0b6-62ce21819a3d",
+  };
+  await call("student", "post", path, payload).expect(404);
+  const demo = createApp({ ...config, disposableDemo: true });
+  const pay = (role, outcome) =>
+    request(demo)
+      .post("/api/" + path)
+      .auth(tokens[role], { type: "bearer" })
+      .set("Origin", config.CLIENT_ORIGIN)
+      .send({ ...payload, outcome });
+  await pay("student2", "Success").expect(404);
+  await pay("student", "Declined").expect(409);
+  await pay("student", "Success").expect(201);
+  await pay("student", "Success").expect(409);
+  expect((await get("student", "fees?q=Demo")).items[0].paid).toBe(500);
+});
 test("targeted notices and transaction audit", async () => {
   const data = { title: "Class update", body: "See you on Monday" };
   await call("faculty", "post", "notices", data).expect(403);

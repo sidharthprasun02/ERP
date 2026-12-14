@@ -36,15 +36,15 @@ const models = {
   submissions: Submission,
 };
 const textFields = {
-  fees: ["title", "payments.reference"],
+  fees: ["title", "payments.reference", "requests.detail"],
   notices: ["title", "body"],
   audit: ["name", "action", "resource", "target"],
   assignments: ["title"],
   submissions: ["body"],
 };
-export const statuses = ["Paid", "Pending", "Overdue"];
+export const statuses = ["Paid", "Pending", "Overdue", "Transfers", "Scholarships"];
 export const status = (row) =>
-  row.paid === row.amount ? "Paid" : row.due < today() ? "Overdue" : "Pending";
+  row.paid + (row.aid || 0) === row.amount ? "Paid" : row.due < today() ? "Overdue" : "Pending";
 export async function list(user, key, { q, page, size, filter, sort, order, assignment }) {
   const Model = models[key],
     where = {};
@@ -57,9 +57,17 @@ export async function list(user, key, { q, page, size, filter, sort, order, assi
   if (key === "notices") Object.assign(where, await noticesFor(user));
   if (key === "fees") Object.assign(where, feeScope(user));
   if (filter) {
-    if (key === "fees") {
+    if (key === "fees" && ["Transfers", "Scholarships"].includes(filter)) {
+      where.requests = {
+        $elemMatch: {
+          kind: filter === "Transfers" ? "Transfer" : "Scholarship",
+          status: "Pending",
+        },
+      };
+    } else if (key === "fees") {
+      const settled = { $add: ["$paid", { $ifNull: ["$aid", 0] }] };
       where.$expr =
-        filter === "Paid" ? { $eq: ["$amount", "$paid"] } : { $lt: ["$paid", "$amount"] };
+        filter === "Paid" ? { $eq: ["$amount", settled] } : { $lt: [settled, "$amount"] };
       if (filter !== "Paid")
         where.due = filter === "Overdue" ? { $lt: today() } : { $gte: today() };
     }

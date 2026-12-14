@@ -1,5 +1,6 @@
 const read = ["read"];
 const manage = ["read", "create", "update", "delete"];
+const finance = [...manage, "review", "report"];
 const teach = ["read", "create", "update"];
 const base = {
   profile: ["read", "update"],
@@ -21,7 +22,7 @@ const office = {
   programs: manage,
   courses: manage,
   enrollments: manage,
-  fees: manage,
+  fees: finance,
   notices: manage,
   audit: read,
 };
@@ -67,13 +68,13 @@ export const permissions = {
     ...academic,
     documents: read,
     enrollments: read,
-    fees: read,
+    fees: ["read", "request"],
     assignments: ["read", "submit"],
   },
   accountant: {
     profile: base.profile,
     dashboard: read,
-    fees: manage,
+    fees: finance,
     students: read,
     notices: read,
   },

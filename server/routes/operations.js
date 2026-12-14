@@ -1,4 +1,10 @@
 import { Router } from "express";
+import {
+  requestCredit,
+  reviewCredit,
+  recordPayment,
+  financialReport,
+} from "../services/finance.js";
 import { z } from "zod";
 import { roles } from "../config/permissions.js";
 import { id } from "../config/academicValidation.js";
@@ -55,7 +61,9 @@ for (const [key, [filters, sorts]] of Object.entries(resources)) {
     async (req, res) => {
       const parsed = query.safeParse(req.query);
       if (!parsed.success) fail(400, "Invalid list parameters.");
-      ok(res, await list(req.user, key, parsed.data));
+      const result = await list(req.user, key, parsed.data);
+      if (key === "fees" && res.locals.demoCheckout) result.demoCheckout = true;
+      ok(res, result);
     },
   );
 }
@@ -80,6 +88,28 @@ const title = z.string().trim().min(2).max(120),
   body = z.string().trim().min(1).max(3000),
   due = z.iso.date(),
   amount = z.number().int().min(1).max(1000000000);
+operations.post(
+  "/fees/:id/demo-checkout",
+  (req, res, next) => {
+    if (!res.locals.demoCheckout) fail(404, "Endpoint unavailable.");
+    next();
+  },
+  checkPermission("fees", "request"),
+  validate(z.strictObject({ amount, attempt: z.uuid(), outcome: z.enum(["Success", "Declined"]) })),
+  async (req, res) => {
+    if (!id.safeParse(req.params.id).success) fail(400, "Invalid invoice.");
+    const result = await mutate(async () => {
+      const invoice = await Invoice.findOne({ _id: req.params.id, student: req.user._id });
+      if (!invoice) fail(404, "Invoice unavailable.");
+      const reference = "DEMO-" + req.body.attempt.toUpperCase();
+      if (req.body.outcome === "Declined") fail(409, "Test payment declined. No balance change.");
+      recordPayment(invoice, { amount: req.body.amount, reference }, req.user);
+      await invoice.save();
+      return { id: invoice.id, reference };
+    });
+    ok(res, result, 201);
+  },
+);
 write(
   "post",
   "/fees",
@@ -111,20 +141,36 @@ write(
   async (user, data, key) => {
     const invoice = await Invoice.findById(key);
     if (!invoice) fail(404, "Invoice unavailable.");
-    if (invoice.paid + data.amount > invoice.amount)
-      fail(409, "Payment exceeds the outstanding balance.");
-    if (invoice.payments.some((p) => p.reference === data.reference))
-      fail(409, "Payment already recorded.");
-    invoice.payments.push({ ...data, receivedBy: user._id });
-    invoice.paid += data.amount;
+    recordPayment(invoice, data, user);
     return invoice.save();
   },
 );
 write("delete", "/fees/:id", "delete", {}, async (user, data, key) => {
-  const row = await Invoice.findOneAndDelete({ _id: key, paid: 0 });
-  if (!row) fail(409, "Only invoices without payments can be removed.");
+  const row = await Invoice.findOneAndDelete({
+    _id: key,
+    paid: 0,
+    "requests.0": { $exists: false },
+  });
+  if (!row) fail(409, "Only invoices without payments or applications can be removed.");
   return row;
 });
+write(
+  "post",
+  "/fees/:id/request",
+  "request",
+  { kind: z.enum(["Transfer", "Scholarship"]), amount, detail: z.string().trim().min(3).max(120) },
+  requestCredit,
+);
+write(
+  "post",
+  "/fees/:id/review",
+  "review",
+  { request: id, approve: z.boolean(), decision: z.string().trim().min(2).max(180) },
+  reviewCredit,
+);
+operations.get("/fees/report", checkPermission("fees", "report"), async (req, res) =>
+  ok(res, await financialReport()),
+);
 write(
   "post",
   "/assignments",

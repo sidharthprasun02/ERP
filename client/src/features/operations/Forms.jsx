@@ -233,7 +233,7 @@ export default function Form({ mode, path, row, task, done }) {
         {mode === "payments" && (
           <>
             <p>
-              Outstanding {money(row.amount - row.paid)} · {row.student.email}
+              Outstanding {money(row.amount - row.paid - (row.aid || 0))} · {row.student.email}
             </p>
             {input("reference", "Unique receipt reference", { maxLength: 64 })}
           </>
@@ -281,7 +281,7 @@ export default function Form({ mode, path, row, task, done }) {
             type: "number",
             min: 0.01,
             step: 0.01,
-            max: mode === "payments" ? (row.amount - row.paid) / 100 : 10000000,
+            max: mode === "payments" ? (row.amount - row.paid - (row.aid || 0)) / 100 : 10000000,
           })}
         {mode === "review" && (
           <>

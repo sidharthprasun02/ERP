@@ -6,6 +6,8 @@ import { Records, Tools } from "../teaching/Controls";
 import { today, useList } from "../teaching/data";
 import { date, money, options, opsMenu } from "./menu";
 import Form from "./Forms";
+import { Applications, Reports, DemoCheckout } from "./FinancePanel";
+import { balance } from "./finance";
 import "./operations.css";
 
 function Receipts({ row }) {
@@ -35,7 +37,8 @@ function Receipts({ row }) {
       ))}
       {!row.payments.length && <p>No payments recorded.</p>}
       <p>
-        Invoice {money(row.amount)} · Outstanding {money(row.amount - row.paid)}
+        Invoice {money(row.amount)} · Scholarships {money(row.aid || 0)} · Outstanding{" "}
+        {money(balance(row))}
       </p>
       {!!row.payments.length && <Button onClick={() => window.print()}>Print receipts</Button>}
     </div>
@@ -195,14 +198,31 @@ export default function Operations({ kind, task, onBack, refresh }) {
         </>
       ),
       Amount: (r) => money(r.amount),
-      Balance: (r) => money(r.amount - r.paid),
+      Balance: (r) => (
+        <>
+          {money(balance(r))}
+          {r.aid > 0 && <small>Scholarship {money(r.aid)}</small>}
+        </>
+      ),
       Actions: (r) => (
         <div className="op-actions">
           {action("Receipts", "receipt", null, r)}
+          {student &&
+            list.data?.demoCheckout &&
+            balance(r) > 0 &&
+            action("Test checkout", "checkout", null, r)}
+          {(can("review", "fees") || balance(r) > 0 || r.requests?.length > 0) &&
+            action(
+              (student ? "Transfers & scholarships" : "Review requests") +
+                (r.requests?.some((x) => x.status === "Pending") ? " · Pending" : ""),
+              "applications",
+              null,
+              r,
+            )}
           {can("update", "fees") &&
-            r.paid < r.amount &&
+            balance(r) > 0 &&
             action("Record payment", "payments", "/fees/" + r._id + "/payments", r)}
-          {!r.paid && remove(r)}
+          {!r.paid && !r.requests?.length && remove(r)}
         </div>
       ),
     },
@@ -231,6 +251,7 @@ export default function Operations({ kind, task, onBack, refresh }) {
       )}
       <div className="flex flex-wrap justify-between items-center gap-3">
         <h1>{task?.title || title}</h1>
+        {kind === "fees" && can("report", "fees") && <Reports />}
         {create && can("create", kind) && (
           <Button onClick={() => set({ label: create, mode: kind, path: "/" + kind })}>
             {create}
@@ -270,7 +291,23 @@ export default function Operations({ kind, task, onBack, refresh }) {
       </Card>
       {editor && (
         <Modal title={editor.label} onClose={() => set(null)}>
-          {editor.mode === "receipt" ? (
+          {editor.mode === "checkout" ? (
+            <DemoCheckout
+              row={editor.row}
+              done={() => {
+                set(null);
+                list.reload();
+              }}
+            />
+          ) : editor.mode === "applications" ? (
+            <Applications
+              row={editor.row}
+              done={() => {
+                set(null);
+                list.reload();
+              }}
+            />
+          ) : editor.mode === "receipt" ? (
             <Receipts row={editor.row} />
           ) : (
             <Form

@@ -55,6 +55,19 @@ export const Invoice = model(
     amount: money,
     lines: [{ label: line(64), amount: money }],
     paid: { type: Number, min: 0, default: 0 },
+    aid: { type: Number, min: 0, default: 0, validate: Number.isSafeInteger },
+    requests: [
+      {
+        kind: { type: String, enum: ["Transfer", "Scholarship"], required: true },
+        amount: money,
+        detail: line(120),
+        status: { type: String, enum: ["Pending", "Approved", "Rejected"], default: "Pending" },
+        submitted: { type: Date, default: Date.now },
+        reviewed: Date,
+        reviewer: { type: Schema.Types.ObjectId, ref: "User" },
+        decision: { type: String, maxlength: 180 },
+      },
+    ],
     payments: [
       {
         amount: money,

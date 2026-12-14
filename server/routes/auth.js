@@ -53,6 +53,12 @@ export function routes(config) {
     auth.changePassword,
   );
   router.use(signedIn, requireChanged, track);
+  if (config.disposableDemo === true && !config.production) {
+    router.use((req, res, next) => {
+      res.locals.demoCheckout = true;
+      next();
+    });
+  }
   router.use(operations);
   router.use(academics);
   router.use(registrar);

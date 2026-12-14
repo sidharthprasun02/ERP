@@ -4,6 +4,10 @@
 
 College ERP built with React 18, Vite, Tailwind, React Router, React Hook Form, Zod, Axios, Lucide and Recharts. The Express API uses Mongoose and a MongoDB replica set. The active applications are **client/** and **server/**. The older frontend/ and backend/ directories are archived prototypes.
 
+## Student finance
+
+See [Phase 10](PHASE-10.md) for reporting transfers, scholarship applications, staff verification, monthly reports and simulated checkout in the disposable demo.
+
 ## Examination management
 
 See [Phase 9](PHASE-9.md) for scheduling, seating, admit cards, result approval, publication, holds, revaluation and the exam API. Scheduling an exam makes existing marks for that course private until publication.

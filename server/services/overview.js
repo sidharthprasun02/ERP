@@ -106,7 +106,14 @@ export async function overview(user) {
     const match = feeScope(user);
     const [sum] = await Invoice.aggregate([
       { $match: match },
-      { $group: { _id: null, total: { $sum: "$amount" }, paid: { $sum: "$paid" } } },
+      {
+        $group: {
+          _id: null,
+          total: { $sum: "$amount" },
+          paid: { $sum: "$paid" },
+          aid: { $sum: "$aid" },
+        },
+      },
     ]);
     const months = await Invoice.aggregate([
       { $match: match },
@@ -123,7 +130,8 @@ export async function overview(user) {
       { $limit: 6 },
     ]);
     const format = (n) => "₹" + (n / 100).toLocaleString("en-IN");
-    metrics["Outstanding"] = format(sum ? sum.total - sum.paid : 0);
+    metrics["Outstanding"] = format(sum ? sum.total - sum.paid - sum.aid : 0);
+    metrics["Scholarships"] = format(sum?.aid || 0);
     metrics[student ? "Paid" : "Collected"] = format(sum?.paid || 0);
     charts.push({
       title: student ? "Payments by month" : "Fee collection by month",

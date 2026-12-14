@@ -4,6 +4,10 @@
 
 College ERP built with React 18, Vite, Tailwind, React Router, React Hook Form, Zod, Axios, Lucide and Recharts. The Express API uses Mongoose and a MongoDB replica set. The active applications are **client/** and **server/**. The older frontend/ and backend/ directories are archived prototypes.
 
+## Student workspace
+
+Students can plan attendance, see today's timetable and upcoming work, and download their own semester marksheets and digital ID. See [Phase 8](PHASE-8.md) for calculations and verification.
+
 ## Local demo
 
 Install Node 22.16+ with npm. In two terminals at the repository root run the following commands.
@@ -94,7 +98,7 @@ All application paths below start with /api. Send JSON and an exact allowed Orig
 | Method | Paths |
 |---|---|
 | POST | /auth/login, /auth/logout, /auth/refresh, /auth/change-password, /auth/forgot-password, /auth/reset-password |
-| GET | /auth/me, /profile, /dashboard, /settings, /audit |
+| GET | /auth/me, /profile, /dashboard, /documents (student only), /settings, /audit |
 | GET, POST | /users, /departments, /programs, /courses, /enrollments, /timetable, /attendance, /marks, /assignments, /notices, /fees |
 | PATCH, DELETE | /users/:id, /departments/:id, /programs/:id, /courses/:id, /enrollments/:id, /timetable/:id |
 | GET | /attendance/mine, /attendance/history, /marks/mine, /submissions?assignment=ID |

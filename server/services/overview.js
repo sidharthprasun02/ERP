@@ -1,4 +1,5 @@
 import { can } from "../config/permissions.js";
+import { studentDay } from "./student.js";
 import { AcademicTerm, Enrollment } from "../models/Academic.js";
 import { User } from "../models/User.js";
 import { policy } from "../config/grading.js";
@@ -11,7 +12,8 @@ export async function overview(user) {
   const allowed = (resource) => can(user.role, resource, "read");
   const student = user.role === "student";
   let deadlines = [],
-    currentTerm;
+    currentTerm,
+    day;
   if (allowed("administration")) {
     const now = today();
     currentTerm = await AcademicTerm.findOne({ start: { $lte: now }, end: { $gte: now } }).lean();
@@ -49,13 +51,8 @@ export async function overview(user) {
       }
     }
     if (student) {
-      const assignments = await Assignment.distinct("_id", {
-        course: { $in: ids },
-        due: { $gte: today() },
-      });
-      metrics["Due work"] =
-        assignments.length -
-        (await Submission.countDocuments({ student: user._id, assignment: { $in: assignments } }));
+      day = await studentDay(user, ids);
+      metrics["Due work"] = day.due;
     } else {
       const tasks = await Assignment.distinct("_id", { course: { $in: ids } });
       metrics["Awaiting review"] = await Submission.countDocuments({
@@ -128,5 +125,5 @@ export async function overview(user) {
     });
   }
   metrics.Notices = await Notice.countDocuments(await noticesFor(user));
-  return { metrics, charts, deadlines, currentTerm };
+  return { metrics, charts, deadlines, currentTerm, day };
 }

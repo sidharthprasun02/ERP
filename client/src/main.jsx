@@ -9,7 +9,7 @@ import Teaching from "./features/teaching/Teaching";
 import { teachingMenu } from "./features/teaching/data";
 import Directory from "./features/registrar/Directory";
 import { registry } from "./features/registrar/resources";
-import { Dashboard, Profile, Access, SettingsPage } from "./pages/Workspace";
+import { Dashboard, Profile, Access, SettingsPage, DocumentsPage } from "./pages/Workspace";
 import "./styles.css";
 import Operations from "./features/operations/Operations";
 import { opsMenu } from "./features/operations/menu";
@@ -45,6 +45,9 @@ function App() {
       <Route element={<ProtectedRoute />}>
         <Route element={<Shell />}>
           <Route index element={<Dashboard />} />
+          <Route element={<ProtectedRoute roles={["student"]} resource="documents" />}>
+            <Route path="documents" element={<DocumentsPage />} />
+          </Route>
           <Route element={<ProtectedRoute resource="performance" />}>
             <Route path="/performance" element={<Performance />} />
           </Route>

@@ -58,7 +58,13 @@ export const permissions = {
     assignments: manage,
     notices: manage,
   },
-  student: { ...academic, enrollments: read, fees: read, assignments: ["read", "submit"] },
+  student: {
+    ...academic,
+    documents: read,
+    enrollments: read,
+    fees: read,
+    assignments: ["read", "submit"],
+  },
   accountant: {
     profile: base.profile,
     dashboard: read,

@@ -276,6 +276,19 @@ test("only the assigned teacher can extend a deadline, and stale edits fail", as
   await change("faculty").expect(409);
   expect((await get("faculty", "dashboard")).deadlines.some((d) => d._id === id)).toBe(true);
 });
+test("student documents isolate results and dashboard shows only current courses", async () => {
+  await call("faculty", "get", "documents").expect(403);
+  const report = await get("student", "documents");
+  expect(report.enrollment.rollNumber).toBe("STUDENT");
+  expect(report.programs[0].gpa).toBe(7.11);
+  expect(report.courses.some((c) => c.total === 90)).toBe(true);
+  const other = await get("student2", "documents");
+  expect(other.courses.every((c) => c.total === null)).toBe(true);
+  const { day, metrics } = await get("student", "dashboard");
+  expect(day.attendance.length).toBe(metrics.Courses);
+  expect(day.attendance.some((c) => c._id === String(c5))).toBe(false);
+  expect(day.tasks.every((t) => t.due >= day.date)).toBe(true);
+});
 test("session validation, atomic student import and guarded promotion", async () => {
   const term = { name: "Current", start: "2020-01-01", end: "2090-01-01" };
   await call("faculty", "post", "terms", term).expect(403);

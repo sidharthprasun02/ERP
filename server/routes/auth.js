@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { documents } from "../services/student.js";
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { validate, ok } from "../utils/http.js";
@@ -55,6 +56,15 @@ export function routes(config) {
   router.use(academics);
   router.use(registrar);
   router.use(teaching);
+  router.get(
+    "/documents",
+    authorize("student"),
+    checkPermission("documents", "read"),
+    async (req, res) => {
+      res.set("Cache-Control", "private, no-store");
+      ok(res, await documents(req.user));
+    },
+  );
   router.get(
     "/dashboard",
     authorize(...roles),

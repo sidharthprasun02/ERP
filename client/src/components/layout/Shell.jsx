@@ -1,4 +1,5 @@
 import { createElement, useState } from "react";
+import { IdCard } from "lucide-react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { PanelLeft, LogOut, Settings, UserRound, LayoutDashboard, ShieldCheck } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
@@ -16,6 +17,7 @@ const links = [
   ...opsMenu,
   ...menu,
   ["/profile", "My profile", UserRound, "profile"],
+  ["/documents", "My documents", IdCard, "documents"],
   ["/access", "Permissions", ShieldCheck, "profile"],
   ["/settings", "System settings", Settings, "settings"],
 ];

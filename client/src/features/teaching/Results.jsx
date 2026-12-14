@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
+import Forecast from "../student/AttendancePlanner";
 import { Card } from "../../components/ui";
 import { Tools, Records, History, percent } from "./Controls";
 import { useList } from "./data";
@@ -24,6 +26,7 @@ export default function Results({ attendance }) {
           Excused: (r) => r.excused,
           Attendance: (r) => percent(r, data.policy.attendanceMinimum),
           Details: (r) => <button onClick={() => open(r._id)}>History</button>,
+          Plan: (r) => <Forecast course={r} minimum={data.policy.attendanceMinimum} />,
         }
       : {
           Credits: (r) => r.credits,
@@ -71,6 +74,11 @@ export default function Results({ attendance }) {
           ))}
         </div>
       ))}
+      {!attendance && (
+        <Link className="student-link" to="/documents">
+          Download semester marksheet →
+        </Link>
+      )}
       <Tools
         list={list}
         sorts={sorts}

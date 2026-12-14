@@ -11,6 +11,20 @@ import { opsMenu, options } from "../features/operations/menu";
 import { academicMenu, academicHints } from "../features/academics/menu";
 import { Agenda } from "../features/academics/Performance";
 import { lazy, Suspense } from "react";
+import StudentHome from "../features/student/StudentHome";
+import "../features/student/student.css";
+const Documents = lazy(() => import("../features/student/Documents"));
+export function DocumentsPage() {
+  return (
+    <Remote path="/documents">
+      {(data) => (
+        <Suspense fallback={<Skeleton text="Loading documents…" />}>
+          <Documents {...data} />
+        </Suspense>
+      )}
+    </Remote>
+  );
+}
 const Insights = lazy(() => import("../features/operations/Insights"));
 function Remote({ path, children }) {
   const [data, set] = useState(null),
@@ -31,6 +45,19 @@ function Remote({ path, children }) {
 export function Dashboard() {
   const { user, can } = useAuth();
   const [role, heading] = roles[user.role];
+  if (user.role === "student")
+    return (
+      <Remote path="/dashboard">
+        {(data) => (
+          <>
+            <StudentHome {...data} />
+            <Suspense fallback={<p>Loading charts…</p>}>
+              <Insights {...data} />
+            </Suspense>
+          </>
+        )}
+      </Remote>
+    );
   return (
     <Remote path="/dashboard">
       {(data) => (

@@ -12,8 +12,7 @@ export function errors(err, req, res, next) {
           "A record already exists for " + Object.keys(err.keyPattern || {}).join(", ") + ".",
       },
     });
-  const status =
-    err.httpStatus || (err.type === "entity.too.large" ? 413 : err.status === 400 ? 400 : 500);
+  const status = err.httpStatus || ([400, 413, 415].includes(err.status) ? err.status : 500);
   if (status === 500) console.error("Request failed", err.name);
   const message = err.httpStatus
     ? err.message

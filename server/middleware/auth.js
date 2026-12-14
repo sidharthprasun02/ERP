@@ -19,7 +19,9 @@ export const authenticate = (config) => async (req, res, next) => {
     _id: claims.sid,
     user: claims.sub,
     expiresAt: { $gt: new Date() },
-  });
+  })
+    .select("version")
+    .lean();
   if (!session) fail(401, "Session expired.");
   const user = await User.findOne({
     _id: claims.sub,
@@ -28,7 +30,7 @@ export const authenticate = (config) => async (req, res, next) => {
   }).select("+credentialVersion");
   if (!user) fail(401, "Session expired.");
   req.user = user;
-  req.sessionId = session.id;
+  req.sessionId = String(session._id);
   next();
 };
 export function requireChanged(req, res, next) {

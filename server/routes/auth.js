@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { exportLimit } from "../middleware/requests.js";
 import { exams } from "./exams.js";
 import { campus } from "./campus.js";
 import { careers } from "./careers.js";
@@ -38,7 +39,7 @@ export function routes(config) {
     auth = authController(config),
     signedIn = authenticate(config);
   router.post("/auth/login", limit(10), body({ email, password: secret }), auth.login);
-  router.post("/auth/refresh", body({}), auth.refresh);
+  router.post("/auth/refresh", limit(300), body({}), auth.refresh);
   router.post("/auth/logout", body({}), auth.logout);
   router.post("/auth/forgot-password", limit(5), body({ email }), auth.forgot);
   router.post(
@@ -55,7 +56,7 @@ export function routes(config) {
     body({ currentPassword: secret, password }),
     auth.changePassword,
   );
-  router.use(signedIn, requireChanged, track);
+  router.use(signedIn, requireChanged, exportLimit(), track);
   if (config.disposableDemo === true && !config.production) {
     router.use((req, res, next) => {
       res.locals.demoCheckout = true;

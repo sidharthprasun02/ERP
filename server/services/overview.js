@@ -13,38 +13,45 @@ export async function overview(user) {
     charts = [];
   const allowed = (resource) => can(user.role, resource, "read");
   const student = user.role === "student";
+  const counters = {};
+  const now = today();
   if (allowed("careers")) {
-    metrics["Open positions"] = await Opening.countDocuments({
+    counters["Open positions"] = Opening.countDocuments({
       closed: false,
-      deadline: { $gte: today() },
+      deadline: { $gte: now },
     });
     const match = student ? { student: user._id } : {};
-    metrics["Pending offers"] = await Application.countDocuments({ ...match, status: "Offered" });
-    if (!student)
-      metrics["New applications"] = await Application.countDocuments({ status: "Applied" });
+    counters["Pending offers"] = Application.countDocuments({ ...match, status: "Offered" });
+    if (!student) counters["New applications"] = Application.countDocuments({ status: "Applied" });
   }
   if (allowed("campus")) {
     const scope = student ? { student: user._id } : {};
-    metrics["Service requests"] = await Allocation.countDocuments({ ...scope, status: "Pending" });
-    metrics["Overdue allocations"] = await Allocation.countDocuments({
+    counters["Service requests"] = Allocation.countDocuments({ ...scope, status: "Pending" });
+    counters["Overdue allocations"] = Allocation.countDocuments({
       ...scope,
       status: "Active",
-      due: { $lt: today() },
+      due: { $lt: now },
     });
   }
   let deadlines = [],
-    currentTerm,
     day;
   if (allowed("administration")) {
-    const now = today();
-    currentTerm = await AcademicTerm.findOne({ start: { $lte: now }, end: { $gte: now } }).lean();
-    metrics.Enrollments = await Enrollment.countDocuments();
-    metrics["Active faculty"] = await User.countDocuments({ role: "faculty", active: true });
-    metrics["First login pending"] = await User.countDocuments({
+    counters.Enrollments = Enrollment.countDocuments();
+    counters["Active faculty"] = User.countDocuments({ role: "faculty", active: true });
+    counters["First login pending"] = User.countDocuments({
       active: true,
       mustChangePassword: true,
     });
   }
+  const [currentTerm, ...counts] = await Promise.all([
+    allowed("administration")
+      ? AcademicTerm.findOne({ start: { $lte: now }, end: { $gte: now } }).lean()
+      : undefined,
+    ...Object.values(counters),
+  ]);
+  Object.keys(counters).forEach((key, i) => {
+    metrics[key] = counts[i];
+  });
   if (allowed("assignments")) {
     const ids = await courseIds(user);
     const records = student ? { student: user._id } : { course: { $in: ids } };

@@ -1,5 +1,7 @@
 # Campus OS
 
+[Phase 15 checks, encrypted backups and recovery](PHASE-15.md)
+
 [Open the portal](https://campus-os-erp-gamma.vercel.app/) · [Check API health](https://campus-os-erp-api.onrender.com/health) · [Deployment guide](DEPLOYMENT.md)
 
 College ERP built with React 18, Vite, Tailwind, React Router, React Hook Form, Zod, Axios, Lucide and Recharts. The Express API uses Mongoose and a MongoDB replica set. The active applications are **client/** and **server/**. The older frontend/ and backend/ directories are archived prototypes.

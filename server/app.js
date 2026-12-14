@@ -6,6 +6,7 @@ import cookieParser from "cookie-parser";
 import mongoose from "mongoose";
 import { routes } from "./routes/auth.js";
 import { errors, ok, fail } from "./utils/http.js";
+import { validatePayload, validateQuery } from "./middleware/requests.js";
 export function createApp(config) {
   const app = express();
   app.disable("x-powered-by");
@@ -14,7 +15,7 @@ export function createApp(config) {
   if (process.env.NODE_ENV !== "test") app.use(morgan(":method :status :response-time ms"));
   app.use(
     cors({
-      origin: config.CLIENT_ORIGIN,
+      origin: [config.CLIENT_ORIGIN],
       credentials: true,
       methods: ["GET", "POST", "PATCH", "DELETE"],
     }),
@@ -43,7 +44,9 @@ export function createApp(config) {
       }
       next();
     },
-    express.json({ limit: "12kb" }),
+    validateQuery,
+    express.json({ limit: "12kb", inflate: false }),
+    validatePayload,
     cookieParser(),
     routes(config),
   );

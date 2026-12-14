@@ -19,8 +19,10 @@ export async function performance(actor, query) {
     .lean();
   const ids = students.map((r) => r.student._id);
   const [marks, attendance, tasks, trend] = await Promise.all([
-    Mark.find({ ...where, withheld: { $ne: true } }).lean(),
-    summaries(where, "student"),
+    Mark.find({ ...where, student: { $in: ids }, withheld: { $ne: true } })
+      .select("student internal external")
+      .lean(),
+    summaries({ ...where, student: { $in: ids } }, "student"),
     Assignment.find({ course: course._id }).select("maximum due").lean(),
     attendanceTrend(course._id, ids),
   ]);

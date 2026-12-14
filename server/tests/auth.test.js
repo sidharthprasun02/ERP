@@ -41,6 +41,35 @@ afterAll(async () => {
   await mongoose.disconnect();
   await db?.stop();
 });
+test("API uses exact CORS, no-store and rejects duplicate parameters and reserved keys", async () => {
+  const allowed = await request(app).get("/api/auth/me").set("Origin", origin).expect(401);
+  expect(allowed.headers["access-control-allow-origin"]).toBe(origin);
+  expect(allowed.headers["cache-control"]).toBe("no-store");
+  expect(allowed.headers["x-powered-by"]).toBeUndefined();
+  const denied = await request(app)
+    .get("/api/auth/me")
+    .set("Origin", "https://other.example")
+    .expect(401);
+  expect(denied.headers["access-control-allow-origin"]).toBeUndefined();
+  for (const path of ["courses?page=1&page=2", "fees?constructor=x", "users?role%5B%5D=student"]) {
+    await request(app)
+      .get("/api/" + path)
+      .expect(400);
+  }
+  for (const field of ["__proto__", "prototype", "constructor", "x.y", "$key"]) {
+    const response = await request(app)
+      .post("/api/fees")
+      .set("Origin", origin)
+      .send({ lines: [{ [field]: "invalid" }] })
+      .expect(400);
+    expect(response.body.error.message).toBe("Invalid request field.");
+  }
+  await request(app)
+    .post("/api/fees")
+    .set("Origin", origin)
+    .send({ value: "x".repeat(13000) })
+    .expect(413);
+});
 test("role map, scoped rows and middleware fail closed", () => {
   for (const role of roles) expect(can(role, "settings", "read")).toBe(role === "super_admin");
   expect(rowScope({ role: "student", _id: "me" }, "marks")).toEqual({ student: "me" });

@@ -18,6 +18,9 @@ const term = { type: Number, required: true, min: 1, max: 16, validate: Number.i
 function model(name, fields, indexes = []) {
   const schema = new Schema(fields, { timestamps: true, strict: "throw" });
   for (const index of indexes) schema.index(index, { unique: true });
+  if (name === "Enrollment")
+    schema.index({ program: 1, batch: 1, semester: 1, section: 1, rollNumber: 1 });
+  if (name === "Course") schema.index({ faculty: 1, code: 1 });
   return mongoose.model(name, schema, "erp_" + name.toLowerCase());
 }
 export const Department = model("Department", { name: text, code }, [{ code: 1 }, { name: 1 }]);

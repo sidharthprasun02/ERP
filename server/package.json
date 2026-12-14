@@ -12,6 +12,10 @@
     "demo": "node seed/demo.js",
     "seed": "node seed/index.js",
     "bootstrap": "node seed/bootstrap.js",
+    "backup": "node backup/cli.js create",
+    "backup:verify": "node backup/cli.js verify",
+    "backup:schedule": "node backup/cli.js schedule",
+    "backup:restore": "node backup/cli.js restore",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand",
     "lint": "eslint .",
     "format": "prettier --write ."

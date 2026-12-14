@@ -14,6 +14,9 @@ const publication = { title: line(), body: line(3000), author: ref("User") };
 function model(name, fields, unique) {
   const schema = new Schema(fields, { timestamps: true, strict: "throw" });
   schema.index({ createdAt: -1 });
+  if (name === "Assignment") schema.index({ course: 1, due: 1, _id: 1 });
+  if (name === "Invoice") schema.index({ student: 1, due: 1 });
+  if (name === "Audit") schema.index({ resource: 1, createdAt: -1, _id: -1 });
   if (unique) schema.index(unique, { unique: true });
   return mongoose.model(name, schema, "erp_" + name.toLowerCase());
 }

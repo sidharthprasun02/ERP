@@ -4,6 +4,10 @@
 
 College ERP built with React 18, Vite, Tailwind, React Router, React Hook Form, Zod, Axios, Lucide and Recharts. The Express API uses Mongoose and a MongoDB replica set. The active applications are **client/** and **server/**. The older frontend/ and backend/ directories are archived prototypes.
 
+## Placements and internships
+
+See [Phase 13](PHASE-13.md) for registering employers, publishing opportunities, reviewing applications and tracking offers, joining dates and completion.
+
 ## Family portal and announcements
 
 See [Phase 12](PHASE-12.md) for parent access, important notices, expiration dates and optional email alerts.

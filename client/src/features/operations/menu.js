@@ -28,6 +28,7 @@ export const options = {
       "administration",
       "exams",
       "campus",
+      "careers",
       "family",
       "notifications",
       "assignments",

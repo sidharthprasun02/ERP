@@ -3,6 +3,7 @@ import { User } from "../models/User.js";
 import { Assignment, Invoice, Notice, Submission, Family } from "../models/Operations.js";
 // Only called from the disposable replica set demo.
 import { Facility } from "../models/Campus.js";
+import { Company, Opening } from "../models/Careers.js";
 export async function seedOperations() {
   await Facility.insertMany([
     {
@@ -37,6 +38,33 @@ export async function seedOperations() {
     createdBy: (await User.findOne({ role: "super_admin" }))._id,
   });
   const due = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+  const company = await Company.create({
+    name: "Sample Labs",
+    sector: "Software",
+    email: "careers@sample.test",
+  });
+  await Opening.insertMany([
+    {
+      company: company._id,
+      kind: "Internship",
+      title: "Engineering intern",
+      location: "Remote",
+      description: "Eight weeks of supervised web development. Include a short project summary.",
+      compensation: "₹15,000 / month",
+      semester: 1,
+      deadline: due,
+    },
+    {
+      company: company._id,
+      kind: "Placement",
+      title: "Graduate engineer",
+      location: "Pune",
+      description: "Full-time graduate role with a technical interview.",
+      compensation: "₹6,00,000 / year",
+      semester: 6,
+      deadline: due,
+    },
+  ]);
   const fields = { course: course.id, author: course.faculty };
   const task = await Assignment.create({
     ...fields,

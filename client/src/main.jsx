@@ -10,6 +10,7 @@ import { lazy, Suspense } from "react";
 const Exams = lazy(() => import("./features/exams/Exams"));
 const Campus = lazy(() => import("./features/campus/Campus"));
 const Family = lazy(() => import("./features/family/Family"));
+const Careers = lazy(() => import("./features/careers/Careers"));
 import { teachingMenu } from "./features/teaching/data";
 import Directory from "./features/registrar/Directory";
 import { registry } from "./features/registrar/resources";
@@ -49,6 +50,16 @@ function App() {
       <Route element={<ProtectedRoute />}>
         <Route element={<Shell />}>
           <Route index element={<Dashboard />} />
+          <Route element={<ProtectedRoute resource="careers" />}>
+            <Route
+              path="/careers"
+              element={
+                <Suspense fallback={<p>Loading careers…</p>}>
+                  <Careers />
+                </Suspense>
+              }
+            />
+          </Route>
           <Route element={<ProtectedRoute resource="family" />}>
             <Route
               path="/family"

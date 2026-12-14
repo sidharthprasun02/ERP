@@ -11,6 +11,7 @@ const base = {
 };
 const academic = { ...base, attendance: read, marks: read, assignments: read };
 const office = {
+  careers: ["read", "manage", "review"],
   family: ["read", "link", "revoke"],
   campus: ["read", "manage", "allocate"],
   exams: ["read", "schedule", "publish", "hold", "report"],
@@ -66,6 +67,7 @@ export const permissions = {
     notices: manage,
   },
   student: {
+    careers: ["read", "apply", "respond"],
     campus: ["read", "request"],
     exams: ["read", "request"],
     ...academic,

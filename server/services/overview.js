@@ -1,6 +1,7 @@
 import { can } from "../config/permissions.js";
 import { studentDay } from "./student.js";
 import { Allocation } from "../models/Campus.js";
+import { Opening, Application } from "../models/Careers.js";
 import { AcademicTerm, Enrollment } from "../models/Academic.js";
 import { User } from "../models/User.js";
 import { policy } from "../config/grading.js";
@@ -12,6 +13,16 @@ export async function overview(user) {
     charts = [];
   const allowed = (resource) => can(user.role, resource, "read");
   const student = user.role === "student";
+  if (allowed("careers")) {
+    metrics["Open positions"] = await Opening.countDocuments({
+      closed: false,
+      deadline: { $gte: today() },
+    });
+    const match = student ? { student: user._id } : {};
+    metrics["Pending offers"] = await Application.countDocuments({ ...match, status: "Offered" });
+    if (!student)
+      metrics["New applications"] = await Application.countDocuments({ status: "Applied" });
+  }
   if (allowed("campus")) {
     const scope = student ? { student: user._id } : {};
     metrics["Service requests"] = await Allocation.countDocuments({ ...scope, status: "Pending" });

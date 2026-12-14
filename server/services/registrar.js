@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { Assignment, Notice, Family, Subscription } from "../models/Operations.js";
 import { logMutation } from "./audit.js";
 import { Allocation } from "../models/Campus.js";
+import { Application } from "../models/Careers.js";
 import { User } from "../models/User.js";
 import { Attendance, Mark, Slot, Exam } from "../models/Teaching.js";
 import {
@@ -82,6 +83,7 @@ export async function unused(key, id) {
     key === "users" &&
     ((await Course.exists({ faculty: id })) ||
       (await Allocation.exists({ student: id })) ||
+      (await Application.exists({ student: id })) ||
       (await Enrollment.exists({ student: id })) ||
       (await Exam.exists({ "candidates.student": id })))
   )

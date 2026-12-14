@@ -31,6 +31,7 @@ const resources = {
       "administration",
       "exams",
       "campus",
+      "careers",
       "family",
       "notifications",
       "notices",

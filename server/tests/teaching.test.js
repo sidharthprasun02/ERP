@@ -592,6 +592,66 @@ test("opt-in email respects targeting and expiry and does not send twice", async
   await subscribe(false).expect(200);
   expect((await get("parent", "notifications")).enabled).toBe(false);
 });
+test("careers protects company contacts, eligibility, application decisions and internship history", async () => {
+  const company = { name: "Demo Labs", sector: "Technology", email: "office@demo.test" };
+  const post = (role, path, data) => call(role, "post", "careers" + path, data);
+  await post("student", "", company).expect(403);
+  const id = (await post("admin", "", company).expect(201)).body.data.id;
+  const action = (role, key, verb, version, data = {}) =>
+    post(role, "/" + key + "/" + verb, { version, ...data });
+  const fields = {
+    title: "Web developer",
+    location: "Remote",
+    compensation: "Paid",
+    kind: "Internship",
+    semester: 1,
+    description: "Build applications",
+    deadline: "2090-02-10",
+  };
+  const opening = (await action("admin", id, "post", 0, fields).expect(201)).body.data.id;
+  const job = (
+    await action("admin", id, "post", 0, { ...fields, kind: "Placement", semester: 8 }).expect(201)
+  ).body.data.id;
+  await action("admin", id, "archive", 0).expect(409);
+  await call("parent", "get", "careers?view=openings").expect(403);
+  await call("student", "get", "careers?view=companies").expect(403);
+  const listings = await get("student", "careers?view=openings&kind=Internship&q=Demo");
+  expect(listings.total).toBe(1);
+  expect(listings.items[0].company.email).toBeUndefined();
+  const response = { statement: "My project" };
+  await action("student", job, "apply", 0, response).expect(403);
+  await action("student", opening, "apply", 0, {
+    ...response,
+    portfolio: "javascript:example",
+  }).expect(400);
+  const appId = (await action("student", opening, "apply", 0, response).expect(201)).body.data.id;
+  await action("student", opening, "apply", 0, response).expect(409);
+  expect((await get("student2", "careers?view=applications")).total).toBe(0);
+  const move = (role, status, version, date) =>
+    action(role, appId, role.startsWith("student") ? "respond" : "review", version, {
+      status,
+      note: "Confirmed",
+      date,
+    });
+  await move("student2", "Withdrawn", 0).expect(404);
+  await move("admin", "Offered", 0).expect(409);
+  await move("admin", "Shortlisted", 0).expect(200);
+  await move("admin", "Rejected", 0).expect(409);
+  const today = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
+  await move("admin", "Interview", 1, today).expect(200);
+  await move("admin", "Offered", 2).expect(200);
+  await move("student", "Accepted", 3).expect(200);
+  await move("admin", "Joined", 4, today).expect(200);
+  await move("admin", "Completed", 5, today).expect(200);
+  const row = (await get("student", "careers?view=applications&filter=Completed")).items[0];
+  expect(row.history).toHaveLength(7);
+  expect(row.history[0].actor).toBeUndefined();
+  expect(row.opening.company.email).toBeUndefined();
+  await action("admin", opening, "close", 0).expect(200);
+  await action("student2", opening, "apply", 1, response).expect(409);
+  await action("admin", job, "close", 0).expect(200);
+  await action("admin", id, "archive", 0).expect(200);
+});
 test("office can revoke student access but cannot target super admins", async () => {
   const revoke = (id) => call("admin", "post", "users/" + id + "/revoke", {});
   await revoke(users.super_admin).expect(404);

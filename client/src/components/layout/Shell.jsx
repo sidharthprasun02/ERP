@@ -1,5 +1,5 @@
 import { createElement, useState } from "react";
-import { IdCard, FileCheck2, Building2, UsersRound } from "lucide-react";
+import { IdCard, FileCheck2, Building2, UsersRound, BriefcaseBusiness } from "lucide-react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { PanelLeft, LogOut, Settings, UserRound, LayoutDashboard, ShieldCheck } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
@@ -15,6 +15,7 @@ const links = [
   ["/exams", "Examinations", FileCheck2, "exams"],
   ["/campus", "Campus services", Building2, "campus"],
   ["/family", "Family portal", UsersRound, "family"],
+  ["/careers", "Careers", BriefcaseBusiness, "careers"],
   ...academicMenu,
   ...teachingMenu,
   ...opsMenu,

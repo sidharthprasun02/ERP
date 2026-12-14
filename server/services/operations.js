@@ -7,10 +7,12 @@ export const today = () => new Date(Date.now() + 19800000).toISOString().slice(0
 export const courseIds = async (user) => Course.distinct("_id", await scope(user, "courses"));
 export const feeScope = (user) => (user.role === "student" ? { student: user._id } : {});
 export async function noticesFor(user) {
-  if (["admin", "super_admin"].includes(user.role)) return {};
+  const valid = { expires: { $not: { $lt: today() } } };
+  if (["admin", "super_admin"].includes(user.role)) return valid;
   const student = user.role === "student";
   const enrollment = student ? await Enrollment.findOne({ student: user._id }) : null;
   return {
+    ...valid,
     $or: [
       { author: user._id },
       {
@@ -74,7 +76,8 @@ export async function list(user, key, { q, page, size, filter, sort, order, assi
     if (key === "audit") where.resource = filter;
     if (key === "assignments") where.due = filter === "Open" ? { $gte: today() } : { $lt: today() };
     if (key === "submissions") where.score = { $exists: filter === "Reviewed" };
-    if (key === "notices") where.course = { $exists: filter === "Course" };
+    if (key === "notices" && filter === "Important") where.important = true;
+    else if (key === "notices") where.course = { $exists: filter === "Course" };
   }
   if (q) {
     const pattern = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
@@ -92,7 +95,7 @@ export async function list(user, key, { q, page, size, filter, sort, order, assi
   }
   const direction = order === "asc" ? 1 : -1;
   const cursor = Model.find(where)
-    .sort({ [sort]: direction, _id: direction })
+    .sort({ ...(key === "notices" ? { important: -1 } : {}), [sort]: direction, _id: direction })
     .skip((page - 1) * size)
     .limit(size);
   if (["fees", "submissions"].includes(key)) cursor.populate("student", "name email");

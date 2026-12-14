@@ -5,5 +5,6 @@ export const roles = {
   faculty: ["Faculty", "Teaching overview"],
   student: ["Student", "My studies"],
   accountant: ["Accountant", "Finance overview"],
+  parent: ["Parent", "Family overview"],
 };
 export const label = (s) => s[0].toUpperCase() + s.slice(1);

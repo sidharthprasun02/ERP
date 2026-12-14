@@ -18,7 +18,7 @@ import { assignmentFor, list, today, statuses } from "../services/operations.js"
 export const operations = Router();
 const resources = {
   fees: [statuses, ["due", "amount", "title"]],
-  notices: [["Course", "General"], ["title"]],
+  notices: [["Course", "General", "Important"], ["title"]],
   assignments: [
     ["Open", "Closed"],
     ["due", "title"],
@@ -30,6 +30,9 @@ const resources = {
       "terms",
       "administration",
       "exams",
+      "campus",
+      "family",
+      "notifications",
       "notices",
       "assignments",
       "submissions",
@@ -214,6 +217,11 @@ write(
   "/notices",
   "create",
   {
+    important: z.boolean().optional(),
+    expires: z.iso
+      .date()
+      .refine((value) => value >= today(), "Choose today or later.")
+      .optional(),
     title,
     body,
     course: id.optional(),

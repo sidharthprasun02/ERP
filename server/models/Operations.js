@@ -40,6 +40,8 @@ export const Submission = model(
   { assignment: 1, student: 1 },
 );
 export const Notice = model("Notice", {
+  important: { type: Boolean, default: false },
+  expires: String,
   ...publication,
   course: ref("Course", false),
   department: ref("Department", false),
@@ -80,6 +82,21 @@ export const Invoice = model(
   { student: 1, title: 1 },
 );
 Invoice.schema.index({ "payments.reference": 1 }, { unique: true, sparse: true });
+export const Family = model(
+  "Family",
+  { student: ref("User"), parent: ref("User"), createdBy: ref("User") },
+  { parent: 1, student: 1 },
+);
+export const Subscription = model(
+  "Subscription",
+  {
+    user: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    since: Date,
+    checked: { type: Date, index: true },
+    retryAfter: Date,
+  },
+  { user: 1 },
+);
 export const Audit = model("Audit", {
   actor: ref("User"),
   name: line(),
@@ -89,4 +106,6 @@ export const Audit = model("Audit", {
   count: Number,
 });
 export const initOperations = () =>
-  Promise.all([Assignment, Submission, Notice, Invoice, Audit].map((m) => m.init()));
+  Promise.all(
+    [Assignment, Submission, Notice, Invoice, Audit, Family, Subscription].map((m) => m.init()),
+  );

@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
-import { Assignment, Notice } from "../models/Operations.js";
+import { Assignment, Notice, Family, Subscription } from "../models/Operations.js";
 import { logMutation } from "./audit.js";
+import { Allocation } from "../models/Campus.js";
 import { User } from "../models/User.js";
 import { Attendance, Mark, Slot, Exam } from "../models/Teaching.js";
 import {
@@ -80,6 +81,7 @@ export async function unused(key, id) {
   if (
     key === "users" &&
     ((await Course.exists({ faculty: id })) ||
+      (await Allocation.exists({ student: id })) ||
       (await Enrollment.exists({ student: id })) ||
       (await Exam.exists({ "candidates.student": id })))
   )
@@ -151,6 +153,8 @@ export async function savePerson(data, current, passwordHash) {
   const user = current || new User({ ...account, passwordHash });
   if (current) {
     if (user.email !== account.email) {
+      await Subscription.deleteOne({ user: user._id });
+      await Family.deleteMany({ $or: [{ student: user._id }, { parent: user._id }] });
       user.credentialVersion++;
       user.resetHash = undefined;
       user.resetExpires = undefined;

@@ -6,6 +6,7 @@ import { Records, Tools } from "../teaching/Controls";
 import { today, useList } from "../teaching/data";
 import { date, money, options, opsMenu } from "./menu";
 import Form from "./Forms";
+import Alerts from "../family/Alerts";
 import { Applications, Reports, DemoCheckout } from "./FinancePanel";
 import { balance } from "./finance";
 import "./operations.css";
@@ -162,7 +163,9 @@ export default function Operations({ kind, task, onBack, refresh }) {
     notices: {
       Announcement: (r) => (
         <>
+          {r.important && <Badge>Important</Badge>}
           <strong>{r.title}</strong>
+          {r.expires && <small>Through {r.expires} IST</small>}
           <div className="op-body">{r.body}</div>
         </>
       ),
@@ -274,6 +277,7 @@ export default function Operations({ kind, task, onBack, refresh }) {
       ) : (
         <p>{config.hint}</p>
       )}
+      {kind === "notices" && <Alerts />}
       <Card>
         {!(task && student) && (
           <Tools

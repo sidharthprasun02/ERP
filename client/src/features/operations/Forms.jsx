@@ -30,6 +30,8 @@ const schemas = {
   },
   payments: { amount, reference: z.string().trim().min(2).max(64) },
   notices: {
+    important: z.boolean().optional(),
+    expires: z.string().optional(),
     title,
     body,
     role: z.string().optional(),
@@ -163,6 +165,19 @@ export default function Form({ mode, path, row, task, done }) {
       <fieldset disabled={isSubmitting} className="op-form">
         {mode === "remove" && <p>Remove “{row.title}”? This cannot be undone.</p>}
         {mode === "fees" && input("email", "Student email", { type: "email" })}
+        {mode === "notices" && (
+          <>
+            <label className="flex gap-2 items-center">
+              <input type="checkbox" style={{ width: "auto" }} {...register("important")} /> Pin as
+              important
+            </label>
+            {input("expires", "Show through (optional, IST)", {
+              type: "date",
+              min: today(),
+              required: false,
+            })}
+          </>
+        )}
         {mode === "notices" && user.role !== "faculty" && (
           <Select
             label="Audience"

@@ -7,6 +7,8 @@ import { User } from "../models/User.js";
 import { Course, Enrollment, Department, Program, initAcademic } from "../models/Academic.js";
 import { issue, randomToken } from "../services/session.js";
 import { grade, average, attendanceSummary } from "../config/grading.js";
+import { dispatch } from "../services/notifications.js";
+import { Subscription, Notice } from "../models/Operations.js";
 const config = {
   CLIENT_ORIGIN: "http://127.0.0.1:5174",
   JWT_SECRET: randomToken(),
@@ -44,6 +46,8 @@ beforeAll(async () => {
     "admin",
     "super_admin",
     "accountant",
+    "parent",
+    "parent2",
   ]) {
     const role = key.replace("2", "");
     const user = await User.create({
@@ -460,6 +464,133 @@ test("session validation, atomic student import and guarded promotion", async ()
   expect((await get("student", "profile")).enrollment.term.name).toBe("Current");
   expect((await get("admin", "audit?filter=administration")).total).toBe(2);
   await promote({ ...old, confirm: roster.digest }).expect(400);
+});
+test.each(["Library", "Hostel", "Transport"])(
+  "%s protects allocation privacy, capacity and history",
+  async (kind) => {
+    const data = { kind, name: kind + " test", code: "T01", details: "Demo", capacity: 1 };
+    const create = (role) => call(role, "post", "campus", data);
+    await create("student").expect(403);
+    const id = (await create("admin").expect(201)).body.data.id;
+    const act = (role, id, action, version, extra = {}) =>
+      call(role, "post", "campus/" + id + "/" + action, { version, ...extra });
+    const path = "campus?kind=" + kind + "&view=";
+    await call("faculty", "get", path + "catalog").expect(403);
+    const a = (await act("student", id, "request", 0).expect(200)).body.data.id;
+    await act("student", id, "request", 0).expect(409);
+    await act("student2", a, "cancel", 0).expect(404);
+    expect((await get("student2", path + "activity")).total).toBe(0);
+    const b = (await act("student2", id, "request", 0).expect(200)).body.data.id;
+    const due = { due: "2090-01-01" };
+    await act("student", a, "approve", 0, due).expect(403);
+    await act("admin", id, "archive", 0).expect(409);
+    const results = await Promise.all([a, b].map((key) => act("admin", key, "approve", 0, due)));
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    const winner = results[0].status === 200 ? a : b;
+    const other = winner === a ? b : a;
+    expect((await get("admin", path + "catalog&filter=Full")).total).toBe(1);
+    expect((await get("admin", path + "activity&filter=Active")).items[0].unit).toBe(1);
+    await act("admin", winner, "renew", 1, { due: "2090-02-01" }).expect(200);
+    await act("admin", winner, "close", 1).expect(409);
+    await act("admin", winner, "close", 2).expect(200);
+    await act("admin", other, "approve", 0, due).expect(200);
+    await act("admin", other, "close", 1).expect(200);
+    const row = (await get("admin", path + "catalog&q=T01")).items[0];
+    expect(row.used).toBe(0);
+    await act("admin", id, "archive", row.__v).expect(200);
+    expect((await get("student", path + "catalog")).total).toBe(0);
+    expect((await get("student", path + "activity&filter=Closed")).total).toBe(1);
+  },
+);
+test("office can allocate directly, students can cancel and historical details persist", async () => {
+  const item = {
+    kind: "Hostel",
+    name: "East Hall",
+    details: "First floor",
+    code: "E201",
+    capacity: 2,
+  };
+  const create = async (data) =>
+    (await call("admin", "post", "campus", data).expect(201)).body.data.id;
+  const first = await create(item),
+    second = await create({ ...item, code: "E202" });
+  const act = (role, id, action, version, extra = {}) =>
+    call(role, "post", "campus/" + id + "/" + action, { version, ...extra });
+  const details = { email: "student@college.test", due: "2090-01-01" };
+  const request = (await act("student", first, "request", 0).expect(200)).body.data.id;
+  await act("admin", second, "assign", 0, details).expect(409);
+  await act("student", request, "cancel", 0).expect(200);
+  const allocation = (await act("admin", first, "assign", 0, details).expect(200)).body.data.id;
+  await act("student", second, "request", 0).expect(409);
+  await act("admin", allocation, "close", 0).expect(200);
+  await act("admin", first, "edit", 2, {
+    name: "West Hall",
+    capacity: 3,
+    details: "New wing",
+  }).expect(200);
+  const records = await get("student", "campus?kind=Hostel&view=activity&q=E201");
+  expect(records.items.every((r) => r.facility.name === "East Hall")).toBe(true);
+  const pending = (await act("student", second, "request", 0).expect(200)).body.data.id;
+  await act("admin", pending, "decline", 0, { decision: "Under repair" }).expect(200);
+  expect(
+    (await get("student", "campus?kind=Hostel&view=activity&filter=Declined")).items[0].decision,
+  ).toBe("Under repair");
+});
+test("parent access requires an explicit current link and never includes pending results", async () => {
+  const body = { parent: "parent@college.test", student: "student@college.test" };
+  await call("parent", "post", "family", body).expect(403);
+  const { id } = (await call("admin", "post", "family", body).expect(201)).body.data;
+  await call("admin", "post", "family", body).expect(409);
+  expect((await get("parent", "family")).total).toBe(1);
+  expect((await get("parent2", "family")).total).toBe(0);
+  await call("parent2", "get", "family/" + id).expect(404);
+  await call("parent", "get", "fees").expect(403);
+  const summary = await get("parent", "family/" + id);
+  expect(summary.grades.every((m) => m.total !== null)).toBe(true);
+  expect(summary.fees.payments).toBeUndefined();
+  expect(summary.enrollment.rollNumber).toBe("STUDENT");
+  await call("admin", "delete", "family/" + id, {}).expect(200);
+  await call("parent", "get", "family/" + id).expect(404);
+});
+test("opt-in email respects targeting and expiry and does not send twice", async () => {
+  await call("parent", "post", "notifications", { enabled: true }).expect(409);
+  const settings = { ...config, MAIL_FROM: "alerts@college.test", RESEND_API_KEY: "mock" };
+  const enabled = createApp(settings);
+  const subscribe = (value) =>
+    request(enabled)
+      .post("/api/notifications")
+      .auth(tokens.parent, { type: "bearer" })
+      .set("Origin", config.CLIENT_ORIGIN)
+      .send({ enabled: value });
+  await subscribe(true).expect(200);
+  const time = new Date(Date.now() - 120000);
+  await Subscription.updateOne({ user: users.parent }, { checked: time, since: time });
+  const fields = {
+    title: "Family day",
+    body: "Private message",
+    author: users.admin,
+    important: true,
+    createdAt: new Date(Date.now() - 30000),
+  };
+  await Notice.create({ ...fields, role: "parent", expires: "2020-01-01" });
+  await Notice.create({ ...fields, role: "student" });
+  const out = [];
+  const send = async (url, options) => {
+    out.push(JSON.parse(options.body));
+    return { ok: true };
+  };
+  await dispatch(settings, send);
+  expect(out).toHaveLength(0);
+  await Notice.create({ ...fields, role: "parent" });
+  await Subscription.updateOne({ user: users.parent }, { checked: time });
+  await dispatch(settings, send);
+  await dispatch(settings, send);
+  expect(out).toHaveLength(1);
+  expect(out[0].to).toEqual(["parent@college.test"]);
+  expect(out[0].text).not.toContain(fields.body);
+  expect((await get("parent", "notices?filter=Important")).total).toBe(1);
+  await subscribe(false).expect(200);
+  expect((await get("parent", "notifications")).enabled).toBe(false);
 });
 test("office can revoke student access but cannot target super admins", async () => {
   const revoke = (id) => call("admin", "post", "users/" + id + "/revoke", {});

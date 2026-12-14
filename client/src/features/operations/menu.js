@@ -17,7 +17,7 @@ export const options = {
     hint: "Balances, transfer verification and scholarships. Filter by Transfers or Scholarships to find pending requests.",
   },
   notices: {
-    filters: ["General", "Course"],
+    filters: ["General", "Course", "Important"],
     sorts: { title: "Title" },
     hint: "Announcements for your campus and classes.",
   },
@@ -27,6 +27,9 @@ export const options = {
       "terms",
       "administration",
       "exams",
+      "campus",
+      "family",
+      "notifications",
       "assignments",
       "submissions",
       "notices",

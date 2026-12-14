@@ -11,6 +11,8 @@ const base = {
 };
 const academic = { ...base, attendance: read, marks: read, assignments: read };
 const office = {
+  family: ["read", "link", "revoke"],
+  campus: ["read", "manage", "allocate"],
   exams: ["read", "schedule", "publish", "hold", "report"],
   administration: teach,
   performance: read,
@@ -64,6 +66,7 @@ export const permissions = {
     notices: manage,
   },
   student: {
+    campus: ["read", "request"],
     exams: ["read", "request"],
     ...academic,
     documents: read,
@@ -78,11 +81,12 @@ export const permissions = {
     students: read,
     notices: read,
   },
+  parent: { profile: base.profile, dashboard: read, notices: read, family: read },
 };
 export const roles = Object.keys(permissions);
 export const managedRoles = {
-  super_admin: ["admin", "hod", "faculty", "student", "accountant"],
-  admin: ["faculty", "student"],
+  super_admin: ["admin", "hod", "faculty", "student", "accountant", "parent"],
+  admin: ["faculty", "student", "parent"],
   hod: ["faculty"],
 };
 export function can(role, resource, action) {

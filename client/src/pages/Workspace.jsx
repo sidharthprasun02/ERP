@@ -2,6 +2,7 @@ import { useState, useEffect, createElement } from "react";
 import { menu, registry } from "../features/registrar/resources";
 import { teachingMenu, hints } from "../features/teaching/data";
 import { Link } from "react-router-dom";
+import { Navigate } from "react-router-dom";
 import { ArrowUpRight, ShieldCheck, UserRound, Settings } from "lucide-react";
 import { Card, Badge, EmptyState, Skeleton, Table } from "../components/ui";
 import { useAuth } from "../hooks/useAuth";
@@ -45,6 +46,7 @@ function Remote({ path, children }) {
 export function Dashboard() {
   const { user, can } = useAuth();
   const [role, heading] = roles[user.role];
+  if (user.role === "parent") return <Navigate to="/family" replace />;
   if (user.role === "student")
     return (
       <Remote path="/dashboard">

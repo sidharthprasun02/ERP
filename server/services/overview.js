@@ -1,5 +1,6 @@
 import { can } from "../config/permissions.js";
 import { studentDay } from "./student.js";
+import { Allocation } from "../models/Campus.js";
 import { AcademicTerm, Enrollment } from "../models/Academic.js";
 import { User } from "../models/User.js";
 import { policy } from "../config/grading.js";
@@ -11,6 +12,15 @@ export async function overview(user) {
     charts = [];
   const allowed = (resource) => can(user.role, resource, "read");
   const student = user.role === "student";
+  if (allowed("campus")) {
+    const scope = student ? { student: user._id } : {};
+    metrics["Service requests"] = await Allocation.countDocuments({ ...scope, status: "Pending" });
+    metrics["Overdue allocations"] = await Allocation.countDocuments({
+      ...scope,
+      status: "Active",
+      due: { $lt: today() },
+    });
+  }
   let deadlines = [],
     currentTerm,
     day;

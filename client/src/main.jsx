@@ -8,6 +8,8 @@ import Shell from "./components/layout/Shell";
 import Teaching from "./features/teaching/Teaching";
 import { lazy, Suspense } from "react";
 const Exams = lazy(() => import("./features/exams/Exams"));
+const Campus = lazy(() => import("./features/campus/Campus"));
+const Family = lazy(() => import("./features/family/Family"));
 import { teachingMenu } from "./features/teaching/data";
 import Directory from "./features/registrar/Directory";
 import { registry } from "./features/registrar/resources";
@@ -47,6 +49,26 @@ function App() {
       <Route element={<ProtectedRoute />}>
         <Route element={<Shell />}>
           <Route index element={<Dashboard />} />
+          <Route element={<ProtectedRoute resource="family" />}>
+            <Route
+              path="/family"
+              element={
+                <Suspense fallback={<p>Loading family portal…</p>}>
+                  <Family />
+                </Suspense>
+              }
+            />
+          </Route>
+          <Route element={<ProtectedRoute resource="campus" />}>
+            <Route
+              path="/campus"
+              element={
+                <Suspense fallback={<p>Loading campus services…</p>}>
+                  <Campus />
+                </Suspense>
+              }
+            />
+          </Route>
           <Route element={<ProtectedRoute resource="exams" />}>
             <Route
               path="/exams"

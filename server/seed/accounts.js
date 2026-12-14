@@ -3,7 +3,15 @@ import { seedCatalog } from "./catalog.js";
 import { randomBytes } from "node:crypto";
 import { roles } from "../config/permissions.js";
 import { User } from "../models/User.js";
-const names = ["Alex Morgan", "Sam Rao", "Isha Shah", "Mira Sen", "Arya Das", "Noah Roy"];
+const names = [
+  "Alex Morgan",
+  "Sam Rao",
+  "Isha Shah",
+  "Mira Sen",
+  "Arya Das",
+  "Noah Roy",
+  "Anita Das",
+];
 export async function seedAccounts() {
   await User.init();
   for (const [i, role] of roles.entries()) {

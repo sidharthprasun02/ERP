@@ -32,6 +32,7 @@ export default function StudentHome({ day }) {
       </p>
       <div className="student-links">
         <Link to="/exams">Examinations</Link>
+        <Link to="/campus">Campus services</Link>
         <Link to="/documents">
           <IdCard />
           ID & marksheets

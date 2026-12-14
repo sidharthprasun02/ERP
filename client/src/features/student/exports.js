@@ -1,6 +1,6 @@
 import { pagesToPdf } from "./pdf.js";
 
-function sheet(height) {
+export function sheet(height) {
   const canvas = document.createElement("canvas");
   canvas.width = 1240;
   canvas.height = height;

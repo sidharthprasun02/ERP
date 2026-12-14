@@ -289,6 +289,85 @@ test("student documents isolate results and dashboard shows only current courses
   expect(day.attendance.some((c) => c._id === String(c5))).toBe(false);
   expect(day.tasks.every((t) => t.due >= day.date)).toBe(true);
 });
+test("ungraded schedules can be refreshed and cancelled without leaving seat assignments", async () => {
+  const body = {
+    course: c2,
+    version: null,
+    title: "Written paper",
+    room: "R12",
+    date: "2090-05-02",
+    start: "10:00",
+    end: "11:00",
+    capacity: 4,
+  };
+  const copy = await Course.findById(c2).select("-_id -__v -createdAt -updatedAt").lean();
+  const temp = await Course.create({ ...copy, code: "CS199" });
+  body.course = temp.id;
+  const id = (await call("admin", "post", "exams", body).expect(200)).body.data.id;
+  await call("hod", "post", "exams", { ...body, version: 0, room: "R15" }).expect(200);
+  const row = (await get("student", "exams?q=CS199")).items[0];
+  expect(row.room).toBe("R15");
+  expect((await get("faculty2", "marks?course=" + temp.id)).exam.phase).toBe("Scheduled");
+  await call("faculty2", "post", "exams/" + id + "/submit", { version: 1 }).expect(409);
+  await call("admin", "post", "exams/" + id + "/cancel", { version: 1 }).expect(200);
+  expect((await get("student", "exams?q=CS199")).total).toBe(0);
+  await Course.deleteOne({ _id: temp._id });
+});
+test("exam seating, publication, per-student holds and revaluation", async () => {
+  const plan = {
+    course: c1,
+    version: null,
+    title: "Final",
+    date: "2025-06-03",
+    start: "09:00",
+    end: "12:00",
+    room: "North",
+    capacity: 2,
+  };
+  const post = (role, payload) => call(role, "post", "exams", payload);
+  await post("faculty", plan).expect(403);
+  await post("admin", { ...plan, capacity: 1 }).expect(409);
+  const id = (await post("hod", plan).expect(200)).body.data.id;
+  await post("admin", { ...plan, course: c2, room: "South" }).expect(409);
+  const path = "exams/" + id + "/";
+  const sheet = async () => (await get("student", "documents")).courses.find((r) => r._id === c1);
+  expect((await sheet()).total).toBeNull();
+  const card = (await get("student", "exams")).items[0];
+  expect(card.seat).toBe(1);
+  expect(card.candidates).toBeUndefined();
+  expect(card.total).toBeUndefined();
+  await call("student", "get", "exams?exam=" + id).expect(403);
+  await call("student", "get", path + "report").expect(403);
+  await call("faculty2", "get", path + "report").expect(404);
+  const act = (role, a, version, fields = {}) =>
+    call(role, "post", path + a, { version, ...fields });
+  await act("faculty", "submit", 0).expect(409);
+  await act("faculty", "score", 0, { student: users.student2, internal: 15, external: 45 }).expect(
+    200,
+  );
+  await act("faculty", "submit", 0).expect(409);
+  await act("faculty", "submit", 1).expect(200);
+  await act("admin", "publish", 2).expect(409);
+  await act("faculty", "approve", 2).expect(403);
+  await act("hod", "approve", 2).expect(200);
+  const student = users.student;
+  await act("admin", "hold", 3, { student, held: true }).expect(200);
+  await act("admin", "publish", 4).expect(200);
+  expect((await sheet()).total).toBeNull();
+  expect((await get("student2", "exams")).items[0].total).toBe(60);
+  await act("student", "request", 5, { note: "Review" }).expect(409);
+  await act("admin", "hold", 5, { student, held: false }).expect(200);
+  await act("student", "request", 6, { note: "Review" }).expect(200);
+  await act("hod", "resolve", 7, { student, internal: 25, external: 67, note: "Rechecked" }).expect(
+    200,
+  );
+  expect((await sheet()).total).toBe(92);
+  expect((await get("faculty", path + "report")).items[0].original).toBe(90);
+  await call("faculty", "post", "marks", {
+    course: c1,
+    rows: [{ student, version: 0, internal: 1, external: 1 }],
+  }).expect(409);
+});
 test("session validation, atomic student import and guarded promotion", async () => {
   const term = { name: "Current", start: "2020-01-01", end: "2090-01-01" };
   await call("faculty", "post", "terms", term).expect(403);

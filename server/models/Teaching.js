@@ -17,6 +17,10 @@ function model(name, fields, index) {
     optimisticConcurrency: true,
   });
   schema.index(index, { unique: true });
+  if (name === "Exam") {
+    schema.index({ date: 1, room: 1 });
+    schema.index({ "candidates.student": 1, date: 1 });
+  }
   if (fields.student) schema.index({ student: 1, course: 1 });
   return mongoose.model(name, schema, "erp_" + name.toLowerCase());
 }
@@ -32,7 +36,12 @@ export const Attendance = model(
 );
 export const Mark = model(
   "Mark",
-  { ...record, internal: score(policy.internal), external: score(policy.external) },
+  {
+    ...record,
+    withheld: Boolean,
+    internal: score(policy.internal),
+    external: score(policy.external),
+  },
   { course: 1, student: 1 },
 );
 export const Slot = model(
@@ -47,4 +56,34 @@ export const Slot = model(
   },
   { day: 1, start: 1, course: 1 },
 );
-export const initTeaching = () => Promise.all([Attendance.init(), Mark.init(), Slot.init()]);
+export const phases = ["Scheduled", "Submitted", "Approved", "Published"];
+const candidate = new Schema(
+  {
+    student: ref("User"),
+    rollNumber: { type: String, required: true },
+    seat: { type: Number, min: 1, required: true },
+    held: Boolean,
+    request: { type: String, maxlength: 500 },
+    decision: { type: String, maxlength: 500 },
+    original: Number,
+  },
+  { _id: false, strict: "throw" },
+);
+export const Exam = model(
+  "Exam",
+  {
+    course: ref("Course"),
+    title: { type: String, required: true, maxlength: 90 },
+    date: { type: String, required: true, match: /^\d{4}-\d{2}-\d{2}$/ },
+    start: { type: String, required: true },
+    end: { type: String, required: true },
+    room: { type: String, required: true, maxlength: 48 },
+    capacity: { type: Number, min: 1, max: 2000, required: true },
+    phase: { type: String, enum: phases, default: "Scheduled" },
+    candidates: [candidate],
+    updatedBy: ref("User"),
+  },
+  { course: 1 },
+);
+export const initTeaching = () =>
+  Promise.all([Attendance.init(), Mark.init(), Slot.init(), Exam.init()]);

@@ -26,6 +26,7 @@ export const options = {
       "fees",
       "terms",
       "administration",
+      "exams",
       "assignments",
       "submissions",
       "notices",

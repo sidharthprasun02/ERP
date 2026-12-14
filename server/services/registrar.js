@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import { Assignment, Notice } from "../models/Operations.js";
 import { logMutation } from "./audit.js";
 import { User } from "../models/User.js";
-import { Attendance, Mark, Slot } from "../models/Teaching.js";
+import { Attendance, Mark, Slot, Exam } from "../models/Teaching.js";
 import {
   Department,
   Program,
@@ -61,7 +61,8 @@ export async function unused(key, id) {
   if (key === "departments" && (await Notice.exists({ department: id }))) conflict();
   if (
     key === "courses" &&
-    ((await Slot.exists({ course: id })) ||
+    ((await Exam.exists({ course: id })) ||
+      (await Slot.exists({ course: id })) ||
       (await Attendance.exists({ course: id })) ||
       (await Mark.exists({ course: id })))
   )
@@ -78,7 +79,9 @@ export async function unused(key, id) {
     conflict();
   if (
     key === "users" &&
-    ((await Course.exists({ faculty: id })) || (await Enrollment.exists({ student: id })))
+    ((await Course.exists({ faculty: id })) ||
+      (await Enrollment.exists({ student: id })) ||
+      (await Exam.exists({ "candidates.student": id })))
   )
     conflict();
 }
@@ -111,12 +114,14 @@ export async function prepare(key, input, actor, current) {
       const changed = (keys) => keys.some((k) => String(current[k]) !== String(data[k]));
       if (
         changed(["program", "batch", "semester", "section", "faculty"]) &&
-        (await Slot.exists({ course: current._id }))
+        ((await Slot.exists({ course: current._id })) ||
+          (await Exam.exists({ course: current._id })))
       )
         fail(409, "Remove scheduled classes before changing the teacher or cohort.");
       if (
         changed(["program", "batch", "semester", "section", "credits", "code"]) &&
-        ((await Assignment.exists({ course: current._id })) ||
+        ((await Exam.exists({ course: current._id })) ||
+          (await Assignment.exists({ course: current._id })) ||
           (await Notice.exists({ course: current._id })) ||
           (await Mark.exists({ course: current._id })) ||
           (await Attendance.exists({ course: current._id })))

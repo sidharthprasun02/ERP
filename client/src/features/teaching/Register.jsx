@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { Card, Button, Modal } from "../../components/ui";
 import { api, message } from "../../api/http";
 import { useAuth } from "../../hooks/useAuth";
@@ -18,7 +19,6 @@ export default function Register({ kind }) {
 
 function Sheet({ course, kind, lock }) {
   const { can, announce } = useAuth();
-  const edit = can("update", kind);
   const attendance = kind === "attendance";
   const list = useList("/" + kind, {
     course,
@@ -26,6 +26,7 @@ function Sheet({ course, kind, lock }) {
     ...(attendance ? { date: today(), period: 1 } : {}),
   });
   const { params, change, data, reload } = list;
+  const edit = can("update", kind) && !data?.exam;
   const [draft, setDraft] = useState({});
   const [history, open] = useState(false);
   const [busy, wait] = useState(false);
@@ -148,6 +149,14 @@ function Sheet({ course, kind, lock }) {
   }
   return (
     <>
+      {data?.exam && (
+        <p className="teaching-note">
+          {data.exam.title} · {data.exam.phase}. This register is read-only.{" "}
+          <Link to="/exams" className="student-link">
+            Open Examinations →
+          </Link>
+        </p>
+      )}
       <Tools
         list={list}
         disabled={dirty}

@@ -77,7 +77,14 @@ export async function overview(user) {
       points: trend.reverse().map((r) => ({ name: r._id.slice(5), value: Math.round(r.value) })),
     });
     const [results] = await Mark.aggregate([
-      { $match: { ...records, internal: { $type: "number" }, external: { $type: "number" } } },
+      {
+        $match: {
+          ...records,
+          ...(student ? { withheld: { $ne: true } } : {}),
+          internal: { $type: "number" },
+          external: { $type: "number" },
+        },
+      },
       {
         $group: {
           _id: null,

@@ -1,5 +1,5 @@
 import { createElement, useState } from "react";
-import { IdCard } from "lucide-react";
+import { IdCard, FileCheck2 } from "lucide-react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { PanelLeft, LogOut, Settings, UserRound, LayoutDashboard, ShieldCheck } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
@@ -12,6 +12,7 @@ import { opsMenu } from "../../features/operations/menu";
 import { Brand, Modal, Button } from "../ui";
 const links = [
   ["/", "Overview", LayoutDashboard, "dashboard"],
+  ["/exams", "Examinations", FileCheck2, "exams"],
   ...academicMenu,
   ...teachingMenu,
   ...opsMenu,

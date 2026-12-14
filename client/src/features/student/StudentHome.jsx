@@ -31,6 +31,7 @@ export default function StudentHome({ day }) {
           : "Your enrollment is pending."}
       </p>
       <div className="student-links">
+        <Link to="/exams">Examinations</Link>
         <Link to="/documents">
           <IdCard />
           ID & marksheets

@@ -23,6 +23,7 @@ const resources = {
       "fees",
       "terms",
       "administration",
+      "exams",
       "notices",
       "assignments",
       "submissions",

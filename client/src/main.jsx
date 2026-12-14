@@ -6,6 +6,8 @@ import AccountForm from "./features/auth/AccountForm";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import Shell from "./components/layout/Shell";
 import Teaching from "./features/teaching/Teaching";
+import { lazy, Suspense } from "react";
+const Exams = lazy(() => import("./features/exams/Exams"));
 import { teachingMenu } from "./features/teaching/data";
 import Directory from "./features/registrar/Directory";
 import { registry } from "./features/registrar/resources";
@@ -45,6 +47,16 @@ function App() {
       <Route element={<ProtectedRoute />}>
         <Route element={<Shell />}>
           <Route index element={<Dashboard />} />
+          <Route element={<ProtectedRoute resource="exams" />}>
+            <Route
+              path="/exams"
+              element={
+                <Suspense fallback={<p>Loading exams…</p>}>
+                  <Exams />
+                </Suspense>
+              }
+            />
+          </Route>
           <Route element={<ProtectedRoute roles={["student"]} resource="documents" />}>
             <Route path="documents" element={<DocumentsPage />} />
           </Route>

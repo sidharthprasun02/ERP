@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { exams } from "./exams.js";
 import { documents } from "../services/student.js";
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
@@ -56,6 +57,7 @@ export function routes(config) {
   router.use(academics);
   router.use(registrar);
   router.use(teaching);
+  router.use(exams);
   router.get(
     "/documents",
     authorize("student"),

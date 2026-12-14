@@ -1,6 +1,6 @@
 import { Course, Enrollment } from "../models/Academic.js";
 import { Types } from "mongoose";
-import { Attendance, Mark, Slot } from "../models/Teaching.js";
+import { Attendance, Mark, Slot, Exam } from "../models/Teaching.js";
 import { User } from "../models/User.js";
 import { scope, target, mutate } from "./registrar.js";
 import { grade, attendanceSummary, average, policy } from "../config/grading.js";
@@ -83,13 +83,18 @@ export async function register(actor, kind, query) {
           ? row.points > 0
           : row.letter === query.filter),
   );
-  return { ...pageOf(matches, query), policy, roster: enrolled.length };
+  const exam = attendance
+    ? null
+    : await Exam.findOne({ course: course._id }).select("title phase").lean();
+  return { ...pageOf(matches, query), policy, roster: enrolled.length, exam };
 }
 export async function writeRegister(actor, kind, input) {
   const attendance = kind === "attendance",
     Model = attendance ? Attendance : Mark;
   return mutate(async () => {
     const course = await target("courses", input.course, actor);
+    if (!attendance && (await Exam.exists({ course: course._id })))
+      fail(409, "Use Examinations to manage this course’s marks.");
     const students = input.rows.map((r) => r.student);
     if (
       new Set(students).size !== students.length ||
@@ -130,7 +135,7 @@ export async function transcript(actor, kind, query) {
     .populate("program", "name code")
     .lean();
   const summary = attendance ? await summaries({ student }, "course") : null;
-  const marks = attendance ? [] : await Mark.find({ student }).lean();
+  const marks = attendance ? [] : await Mark.find({ student, withheld: { $ne: true } }).lean();
   const index = new Map(marks.map((m) => [String(m.course), m]));
   const all = courses.map((c) => ({
     _id: c._id,

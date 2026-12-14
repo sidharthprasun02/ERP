@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Analytics, Estimate, Exports } from "./Analytics";
 import { Link } from "react-router-dom";
 import { Badge, Card } from "../../components/ui";
 import { CoursePicker, Tools, Records, percent } from "../teaching/Controls";
@@ -53,26 +54,50 @@ export function Agenda({ deadlines, currentTerm }) {
   );
 }
 export default function Performance() {
+  const personal = useAuth().user.role === "student";
   const [course, setCourse] = useState("");
   return (
     <section className="ops academic">
-      <h1>Student performance</h1>
-      <p>Review attendance, exam results and coursework together.</p>
+      <h1>{personal ? "My performance" : "Student performance"}</h1>
+      <p>Review attendance, released exam results and coursework together.</p>
       <CoursePicker value={course} onChange={setCourse} />
       {course ? (
-        <Roster key={course} course={course} />
+        <Roster key={course} course={course} personal={personal} />
       ) : (
         <Card>
           <h2>Choose a course</h2>
-          <p>Only students in the selected class will appear.</p>
+          <p>
+            {personal
+              ? "Select one of your current subjects to see your progress."
+              : "Only students in the selected class will appear."}
+          </p>
         </Card>
       )}
     </section>
   );
 }
-function Roster({ course }) {
-  const list = useList("/performance", { course, sort: "rollNumber" });
+function Roster({ course, personal }) {
+  const list = useList(
+    personal ? "/insights" : "/performance",
+    personal ? { course } : { course, sort: "rollNumber" },
+  );
   const stats = list.data?.stats;
+  if (personal) {
+    if (list.error)
+      return (
+        <p role="alert">
+          {list.error} <button onClick={list.reload}>Retry</button>
+        </p>
+      );
+    if (!list.data) return <p role="status">Loading performance…</p>;
+    if (!list.data.total) return <p>No current enrollment found.</p>;
+    return (
+      <>
+        <Analytics data={list.data} personal />
+        <Exports list={list} personal />
+      </>
+    );
+  }
   return (
     <>
       <Card>
@@ -107,23 +132,34 @@ function Roster({ course }) {
           </div>
         )}
         <p>
-          Exam averages include completed results. Coursework uses points earned across reviewed
-          assignments.
+          Exam averages and pass rates use released results. Coursework uses points earned across
+          reviewed assignments. Class summaries cover the entire current roster.
         </p>
       </Card>
+      {stats && <Analytics data={list.data} />}
       <Card>
         <Tools
           list={list}
-          filters={["Low attendance", "Missing work", "Failing", "Pending marks"]}
+          filters={[
+            "Low attendance",
+            "Missing work",
+            "Overdue work",
+            "Declining scores",
+            "Failing",
+            "Pending marks",
+          ]}
           sorts={{
             rollNumber: "Roll number",
             name: "Student",
             total: "Exam score",
             percent: "Attendance",
             coursework: "Coursework",
+            prediction: "Next estimate",
+            overdue: "Overdue work",
           }}
           placeholder="Student or roll number"
         />
+        <Exports list={list} />
         <Records
           list={list}
           caption="Current roster"
@@ -143,7 +179,13 @@ function Roster({ course }) {
               </>
             ),
             Exam: (r) => (r.total == null ? "Pending" : r.total + " · " + r.letter),
-            Submitted: (r) => r.submitted + " / " + stats.tasks,
+            Submitted: (r) => (
+              <>
+                {r.submitted} / {stats.tasks}
+                <small>{r.overdue} overdue</small>
+              </>
+            ),
+            Estimate: (r) => <Estimate row={r} />,
             Coursework: (r) => (
               <>
                 {r.coursework == null ? "—" : r.coursework + "%"}

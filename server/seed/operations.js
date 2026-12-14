@@ -66,6 +66,36 @@ export async function seedOperations() {
     },
   ]);
   const fields = { course: course.id, author: course.faculty };
+  const lessons = [
+    "Variables",
+    "Operators",
+    "Conditions",
+    "Lists",
+    "Loop bounds",
+    "Functions",
+    "Recursion",
+  ];
+  for (const [i, title] of lessons.entries()) {
+    const createdAt = new Date(Date.now() - (9 - i) * 86400000);
+    const assignment = await Assignment.create({
+      ...fields,
+      title,
+      body: "Submit a working example with a short explanation.",
+      maximum: 10,
+      createdAt,
+      due: new Date(createdAt.getTime() + 86400000).toISOString().slice(0, 10),
+    });
+    if (i < 6)
+      await Submission.create({
+        assignment: assignment._id,
+        student: student.id,
+        body: "Example solution for " + title,
+        createdAt: new Date(createdAt.getTime() + 3600000),
+        score: [5, 6, 7, 7, 8, 9][i],
+        reviewer: course.faculty,
+        feedback: "Example reviewed assignment.",
+      });
+  }
   const task = await Assignment.create({
     ...fields,
     title: "Iteration",

@@ -96,6 +96,9 @@ function App() {
           <Route element={<ProtectedRoute resource="performance" />}>
             <Route path="/performance" element={<Performance />} />
           </Route>
+          <Route element={<ProtectedRoute resource="insights" roles={["student"]} />}>
+            <Route path="/insights" element={<Performance />} />
+          </Route>
           <Route element={<ProtectedRoute resource="administration" />}>
             <Route path="/administration" element={<Administration />} />
           </Route>

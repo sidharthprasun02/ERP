@@ -1,6 +1,7 @@
 import { ChartNoAxesCombined, School } from "lucide-react";
 export const academicMenu = [
   ["/performance", "Performance", ChartNoAxesCombined, "performance"],
+  ["/insights", "My performance", ChartNoAxesCombined, "insights"],
   ["/administration", "Academic office", School, "administration"],
 ];
 export const academicHints = {

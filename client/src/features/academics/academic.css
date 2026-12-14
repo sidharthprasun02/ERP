@@ -1,3 +1,40 @@
+.attendance-plot {
+  display: flex;
+  gap: 12px;
+  align-items: end;
+  overflow-x: auto;
+  padding: 16px 0;
+}
+.attendance-plot > div {
+  min-width: 54px;
+  flex: 1;
+  text-align: center;
+  font-size: 14px;
+}
+.attendance-track {
+  height: 110px;
+  display: flex;
+  align-items: flex-end;
+  max-width: 34px;
+  margin: 8px auto;
+  border-radius: 6px;
+  background: var(--soft);
+  overflow: hidden;
+}
+.attendance-track > div {
+  width: 100%;
+  background: var(--accent);
+  border-radius: 6px;
+}
+.estimate {
+  display: grid;
+  gap: 6px;
+  margin-block: 12px;
+}
+.estimate strong {
+  font-size: 2rem;
+  letter-spacing: -0.04em;
+}
 .agenda {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr));

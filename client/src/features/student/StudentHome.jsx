@@ -34,6 +34,7 @@ export default function StudentHome({ day }) {
         <Link to="/exams">Examinations</Link>
         <Link to="/campus">Campus services</Link>
         <Link to="/careers">Careers</Link>
+        <Link to="/insights">My performance</Link>
         <Link to="/documents">
           <IdCard />
           ID & marksheets

@@ -67,6 +67,7 @@ export const permissions = {
     notices: manage,
   },
   student: {
+    insights: read,
     careers: ["read", "apply", "respond"],
     campus: ["read", "request"],
     exams: ["read", "request"],

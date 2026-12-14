@@ -59,10 +59,29 @@ academics.get(
   read(
     {
       course: id,
-      sort: z.enum(["name", "rollNumber", "total", "percent", "coursework"]).default("rollNumber"),
-      filter: z.enum(["Low attendance", "Missing work", "Failing", "Pending marks"]).optional(),
+      sort: z
+        .enum(["name", "rollNumber", "total", "percent", "coursework", "prediction", "overdue"])
+        .default("rollNumber"),
+      filter: z
+        .enum([
+          "Low attendance",
+          "Missing work",
+          "Failing",
+          "Pending marks",
+          "Overdue work",
+          "Declining scores",
+        ])
+        .optional(),
+      report: z.literal("all").optional(),
     },
     performance,
+  ),
+);
+academics.get(
+  "/insights",
+  checkPermission("insights", "read"),
+  read({ course: id }, (user, query) =>
+    performance(user, { ...query, sort: "rollNumber", page: 1, size: 1 }),
   ),
 );
 academics.post(

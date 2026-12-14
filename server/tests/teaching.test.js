@@ -8,6 +8,7 @@ import { Course, Enrollment, Department, Program, initAcademic } from "../models
 import { issue, randomToken } from "../services/session.js";
 import { grade, average, attendanceSummary } from "../config/grading.js";
 import { dispatch } from "../services/notifications.js";
+import { forecast } from "../services/analytics.js";
 import { Subscription, Notice } from "../models/Operations.js";
 const config = {
   CLIENT_ORIGIN: "http://127.0.0.1:5174",
@@ -423,6 +424,8 @@ test("exam seating, publication, per-student holds and revaluation", async () =>
   await act("admin", "hold", 3, { student, held: true }).expect(200);
   await act("admin", "publish", 4).expect(200);
   expect((await sheet()).total).toBeNull();
+  expect((await get("student", "insights?course=" + c1)).items[0].total).toBeNull();
+  expect((await get("faculty", "performance?course=" + c1 + "&report=all")).stats.mean).toBe(60);
   expect((await get("student2", "exams")).items[0].total).toBe(60);
   await act("student", "request", 5, { note: "Review" }).expect(409);
   await act("admin", "hold", 5, { student, held: false }).expect(200);
@@ -436,6 +439,54 @@ test("exam seating, publication, per-student holds and revaluation", async () =>
     course: c1,
     rows: [{ student, version: 0, internal: 1, external: 1 }],
   }).expect(409);
+});
+test("forecast requires three reviews and compares independent three-score windows", () => {
+  expect(forecast([90, 50]).prediction).toBeNull();
+  expect(forecast([90, 90, 90, 100, 50, 0])).toEqual({
+    prediction: 50,
+    delta: -40,
+    recent: [100, 50, 0],
+  });
+});
+test("analytics isolates learners and exports all matching rows across pages", async () => {
+  const path = "insights?course=" + c2;
+  await call("student", "get", "insights?course=" + c3).expect(404);
+  await call("student", "get", path + "&student=" + users.student2).expect(400);
+  await call("faculty2", "get", "performance?report=all&course=" + c1).expect(404);
+  for (const [i, score] of [10, 10, 0, null].entries()) {
+    const task = (
+      await call("faculty2", "post", "assignments", {
+        course: c2,
+        title: "Review " + i,
+        maximum: i === 1 ? 20 : 10,
+        body: "Practice",
+        due: "2099-01-01",
+      }).expect(201)
+    ).body.data;
+    const answer = (
+      await call("student", "post", "assignments/" + task.id + "/submit", {
+        body: "My work",
+      }).expect(201)
+    ).body.data;
+    if (score !== null)
+      await call("faculty2", "patch", "submissions/" + answer.id + "/review", {
+        score,
+        feedback: "Reviewed",
+        version: 0,
+      }).expect(200);
+  }
+  const mine = await get("student", path);
+  expect(mine.stats.students).toBe(1);
+  expect(mine.items[0]).toMatchObject({
+    prediction: 50,
+    reviewed: 3,
+    overdue: 0,
+    recent: [100, 50, 0],
+  });
+  expect((await get("student2", path)).items[0].prediction).toBeNull();
+  const all = "performance?course=" + c2 + "&report=all&page=2&size=1";
+  expect((await get("faculty2", all)).items).toHaveLength(2);
+  expect((await get("admin", all + "&q=student2")).items).toHaveLength(1);
 });
 test("session validation, atomic student import and guarded promotion", async () => {
   const term = { name: "Current", start: "2020-01-01", end: "2090-01-01" };

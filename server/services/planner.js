@@ -1,12 +1,14 @@
 import { createHash } from "node:crypto";
 import { Course } from "../models/Academic.js";
 import { Slot } from "../models/Teaching.js";
+import { Lecture } from "../models/Lecture.js";
+import { today } from "./operations.js";
 import { scope, mutate } from "./registrar.js";
 import { fail } from "../utils/http.js";
 
 export const group = (c) => [c.program, c.batch, c.semester, c.section].join("/");
 const clock = (h) => String(h).padStart(2, "0") + ":00";
-export function generate(courses, existing, rooms, periods) {
+export function generate(courses, existing, rooms, periods, cover = []) {
   const occupied = [...existing],
     items = [],
     unplaced = [];
@@ -31,6 +33,16 @@ export function generate(courses, existing, rooms, periods) {
           const start = clock(hour),
             end = clock(hour + 1);
           const conflicts = occupied.filter((s) => s.day === day && s.start < end && s.end > start);
+          if (
+            cover.some(
+              (r) =>
+                r.day === day &&
+                r.start < end &&
+                r.end > start &&
+                String(r.instructor) === String(course.faculty),
+            )
+          )
+            continue;
           if (
             conflicts.some(
               (s) =>
@@ -66,7 +78,10 @@ export async function plan(actor, { rooms, periods, confirm }) {
       .lean();
     if (slots.some((s) => !s.course))
       fail(409, "Repair incomplete timetable entries before planning.");
-    const result = generate(courses, slots, [...new Set(rooms)], periods);
+    const cover = await Lecture.find({ date: { $gte: today() }, completedAt: null })
+      .select("day start end instructor")
+      .lean();
+    const result = generate(courses, slots, [...new Set(rooms)], periods, cover);
     const digest = createHash("sha256")
       .update(JSON.stringify([actor.id, rooms, periods, result]))
       .digest("hex");

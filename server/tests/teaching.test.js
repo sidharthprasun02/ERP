@@ -4,10 +4,13 @@ import mongoose from "mongoose";
 import request from "supertest";
 import { createApp } from "../app.js";
 import { User } from "../models/User.js";
+import { Slot } from "../models/Teaching.js";
+import { Allocation } from "../models/Campus.js";
 import { Course, Enrollment, Department, Program, initAcademic } from "../models/Academic.js";
 import { issue, randomToken } from "../services/session.js";
 import { grade, average, attendanceSummary } from "../config/grading.js";
-import { dispatch } from "../services/notifications.js";
+import { dispatch, dispatchReminders } from "../services/notifications.js";
+import { today } from "../services/operations.js";
 import { forecast } from "../services/analytics.js";
 import { fitScores } from "../services/analytics.js";
 import { Subscription, Notice } from "../models/Operations.js";
@@ -374,8 +377,54 @@ test("ungraded schedules can be refreshed and cancelled without leaving seat ass
   const copy = await Course.findById(c2).select("-_id -__v -createdAt -updatedAt").lean();
   const temp = await Course.create({ ...copy, code: "CS199" });
   body.course = temp.id;
+  await call("admin", "post", "exams", {
+    ...body,
+    invigilatorEmail: "student@college.test",
+  }).expect(400);
+  body.invigilatorEmail = "faculty@college.test";
+  body.date = new Date(Date.parse(today()) + 86400000).toISOString().slice(0, 10);
   const id = (await call("admin", "post", "exams", body).expect(200)).body.data.id;
-  await call("hod", "post", "exams", { ...body, version: 0, room: "R15" }).expect(200);
+  const duties = "exams?filter=Duties";
+  const group = await Course.findById(c3)
+    .select("department program batch semester section -_id")
+    .lean();
+  const extra = await Enrollment.create({
+    ...group,
+    student: new mongoose.Types.ObjectId(),
+    rollNumber: "B001",
+  });
+  const parallel = { ...body, course: c3, room: "OTHER", invigilatorEmail: null };
+  // The invigilator for CS199 teaches CS103. Only the staff member overlaps.
+  await call("admin", "post", "exams", parallel).expect(409);
+  const adjacent = await call("admin", "post", "exams", {
+    ...parallel,
+    start: body.end,
+    end: "12:00",
+  }).expect(200);
+  await call("admin", "post", "exams/" + adjacent.body.data.id + "/cancel", { version: 0 }).expect(
+    200,
+  );
+  await extra.deleteOne();
+  await call("student", "get", duties).expect(403);
+  expect((await get("faculty", duties)).items[0].duty).toBe(true);
+  expect((await get("faculty", "inbox?filter=Exam")).items[0].path).toBe("/exams?view=duties");
+  const seats = "exams/" + id + "/seating";
+  expect((await get("faculty", seats)).items[0]).toEqual({
+    seat: 1,
+    rollNumber: "STUDENT",
+    name: "student",
+  });
+  await call("student", "get", seats).expect(403);
+  await call("faculty", "get", "exams/" + id + "/report").expect(404);
+  await call("faculty", "get", "exams?exam=" + id).expect(404);
+  await call("hod", "post", "exams", {
+    ...body,
+    version: 0,
+    room: "R15",
+    invigilatorEmail: null,
+  }).expect(200);
+  await call("faculty", "get", seats).expect(404);
+  expect((await get("faculty", duties)).total).toBe(0);
   const row = (await get("student", "exams?q=CS199")).items[0];
   expect(row.room).toBe("R15");
   expect((await get("faculty2", "marks?course=" + temp.id)).exam.phase).toBe("Scheduled");
@@ -418,6 +467,10 @@ test("exam seating, publication, per-student holds and revaluation", async () =>
   );
   await act("faculty", "submit", 0).expect(409);
   await act("faculty", "submit", 1).expect(200);
+  const register = await get("faculty", "exams?exam=" + id + "&size=1");
+  expect(register.stats.graded).toBe(2);
+  expect(register.items).toHaveLength(1);
+  expect(Object.values(register.stats.bands).reduce((n, v) => n + v, 0)).toBe(2);
   await act("admin", "publish", 2).expect(409);
   await act("faculty", "approve", 2).expect(403);
   await act("hod", "approve", 2).expect(200);
@@ -547,9 +600,13 @@ test.each(["Library", "Hostel", "Transport"])(
     const verify = () =>
       request(app).post("/api/public/verify").set("Origin", config.CLIENT_ORIGIN).send(pass);
     expect((await verify().expect(200)).body.data.status).toBe("Valid");
-    await act("admin", winner, "renew", 1, { due: "2090-02-01" }).expect(200);
-    await act("admin", winner, "close", 1).expect(409);
-    await act("admin", winner, "close", 2).expect(200);
+    if (kind === "Library") expect(winner).toBe(a);
+    await act("admin", winner, "renew", 1, { due: "2090-02-01" }).expect(
+      kind === "Library" ? 409 : 200,
+    );
+    const current = kind === "Library" ? 1 : 2;
+    await act("admin", winner, "close", current - 1).expect(409);
+    await act("admin", winner, "close", current).expect(200);
     expect((await verify().expect(200)).body.data.status).toBe("Inactive");
     await act("admin", other, "approve", 0, due).expect(200);
     await act("admin", other, "close", 1).expect(200);
@@ -560,6 +617,49 @@ test.each(["Library", "Hostel", "Transport"])(
     expect((await get("student", path + "activity&filter=Closed")).total).toBe(1);
   },
 );
+test("library reservations survive full stock, prevent queue jumping and freeze late estimates", async () => {
+  const data = {
+    kind: "Library",
+    name: "Queue test",
+    code: "QUEUE",
+    details: "Shelf 2",
+    capacity: 1,
+    dailyFine: 3,
+  };
+  const id = (await call("admin", "post", "campus", data).expect(201)).body.data.id;
+  const act = (role, key, action, version, extra = {}) =>
+    call(role, "post", "campus/" + key + "/" + action, { version, ...extra });
+  const due = "2099-01-01",
+    issue = { email: "student@college.test", due };
+  const loan = (await act("admin", id, "assign", 0, issue).expect(200)).body.data.id;
+  const reservation = (await act("student2", id, "request", 1).expect(200)).body.data.id;
+  expect(
+    (await get("student2", "campus?kind=Library&view=catalog&filter=All%20loaned&q=QUEUE")).total,
+  ).toBe(1);
+  const mine = async (role) =>
+    (await get(role, "campus?kind=Library&view=activity&q=QUEUE")).items[0];
+  expect(await mine("student2")).toMatchObject({ position: 1, ready: false });
+  const past = new Date(Date.parse(today()) - 2 * 86400000).toISOString().slice(0, 10);
+  await Allocation.updateOne({ _id: loan }, { $set: { due: past } });
+  expect(await mine("student")).toMatchObject({ lateDays: 2, fine: 6 });
+  await call("student", "get", "campus/library/report").expect(403);
+  expect((await get("admin", "campus/library/report")).summary).toMatchObject({
+    estimated: 6,
+    overdue: 1,
+  });
+  await act("admin", loan, "close", 0).expect(200);
+  expect(await mine("student")).toMatchObject({ status: "Closed", fine: 6 });
+  expect(await mine("student2")).toMatchObject({ ready: true });
+  expect(
+    (await get("student2", "campus?kind=Library&view=catalog&filter=On%20shelf&q=QUEUE")).items[0]
+      .waiting,
+  ).toBe(1);
+  expect((await get("student2", "inbox?q=Queue%20test")).total).toBe(1);
+  await act("admin", id, "assign", 2, issue).expect(409);
+  await act("admin", reservation, "approve", 0, { due }).expect(200);
+  await act("admin", reservation, "renew", 1, { due: "2099-02-02" }).expect(200);
+  await act("admin", reservation, "close", 2).expect(200);
+});
 test("office can allocate directly, students can cancel and historical details persist", async () => {
   const item = {
     kind: "Hostel",
@@ -650,6 +750,17 @@ test("opt-in email respects targeting and expiry and does not send twice", async
   await subscribe(false).expect(200);
   expect((await get("parent", "notifications")).enabled).toBe(false);
 });
+test("saved resumes are private and removable", async () => {
+  const url = "https://example.org/resume";
+  const save = (role, url) => call(role, "post", "careers/resume", { url });
+  await save("admin", url).expect(403);
+  await save("student", "https://user:pass@example.org").expect(400);
+  await save("student", url).expect(200);
+  expect((await get("student", "careers?view=openings")).resume).toBe(url);
+  expect((await get("student2", "careers?view=openings")).resume).toBe("");
+  await save("student", null).expect(200);
+  expect((await get("student", "careers?view=openings")).resume).toBe("");
+});
 test("careers protects company contacts, eligibility, application decisions and internship history", async () => {
   const company = { name: "Demo Labs", sector: "Technology", email: "office@demo.test" };
   const post = (role, path, data) => call(role, "post", "careers" + path, data);
@@ -676,7 +787,7 @@ test("careers protects company contacts, eligibility, application decisions and 
   const listings = await get("student", "careers?view=openings&kind=Internship&q=Demo");
   expect(listings.total).toBe(1);
   expect(listings.items[0].company.email).toBeUndefined();
-  const response = { statement: "My project" };
+  const response = { statement: "My project", resume: "https://example.org/mycv" };
   await action("student", job, "apply", 0, response).expect(403);
   await action("student", opening, "apply", 0, {
     ...response,
@@ -696,13 +807,59 @@ test("careers protects company contacts, eligibility, application decisions and 
   await move("admin", "Shortlisted", 0).expect(200);
   await move("admin", "Rejected", 0).expect(409);
   const today = new Date(Date.now() + 19800000).toISOString().slice(0, 10);
-  await move("admin", "Interview", 1, today).expect(200);
-  await move("admin", "Offered", 2).expect(200);
-  await move("student", "Accepted", 3).expect(200);
-  await move("admin", "Joined", 4, today).expect(200);
-  await move("admin", "Completed", 5, today).expect(200);
+  await move("admin", "Interview", 1, today).expect(400);
+  const tomorrow = new Date(Date.parse(today) + 86400000).toISOString().slice(0, 10);
+  const interview = (version, start) =>
+    action("admin", appId, "review", version, {
+      status: "Interview",
+      date: tomorrow,
+      start,
+      note: "Hall A",
+    });
+  await interview(1, "10:00").expect(200);
+  const second = (
+    await action("admin", id, "post", 0, {
+      ...fields,
+      kind: "Placement",
+      title: "Designer",
+    }).expect(201)
+  ).body.data.id;
+  const other = (await action("student", second, "apply", 0, response).expect(201)).body.data.id;
+  await action("admin", other, "review", 0, { status: "Shortlisted", note: "Next round" }).expect(
+    200,
+  );
+  await action("admin", other, "review", 1, {
+    status: "Interview",
+    start: "10:00",
+    date: tomorrow,
+    note: "Hall B",
+  }).expect(409);
+  await action("admin", second, "close", 0).expect(200);
+  await interview(2, "11:00").expect(200);
+  expect((await get("student", "inbox?filter=Interview")).items[0].detail).toContain("11:00");
+  expect((await get("student", "inbox?filter=Interview")).items[0].path).toBe(
+    "/careers?view=applications",
+  );
+  expect((await get("student2", "inbox?filter=Interview")).total).toBe(0);
+  const offer = (letter) =>
+    action("admin", appId, "review", 3, { status: "Offered", letter, note: "Offer" });
+  await offer("javascript:alert(1)").expect(400);
+  await offer("https://example.org/offer").expect(200);
+  expect((await get("student", "inbox?filter=Offer")).total).toBe(1);
+  await move("student", "Accepted", 4).expect(200);
+  expect((await get("student", "inbox?filter=Offer")).total).toBe(0);
+  await move("admin", "Joined", 5, today).expect(200);
+  await move("admin", "Completed", 6, today).expect(200);
+  expect((await get("admin", "careers?view=applications&kind=Internship")).summary).toMatchObject({
+    Interview: 1,
+    Offered: 1,
+    Completed: 1,
+  });
+  expect((await get("student", "careers?view=applications")).summary).toBeUndefined();
   const row = (await get("student", "careers?view=applications&filter=Completed")).items[0];
-  expect(row.history).toHaveLength(7);
+  expect(row.history).toHaveLength(8);
+  expect(row.history[4].letter).toBe("https://example.org/offer");
+  expect(row.resume).toBe(response.resume);
   expect(row.history[0].actor).toBeUndefined();
   expect(row.opening.company.email).toBeUndefined();
   await action("admin", opening, "close", 0).expect(200);
@@ -998,6 +1155,76 @@ test("events enforce capacity and alumni publication requires moderation and con
   await officePatch("student2", profile + "hide", 1).expect(403);
   await officePatch("student", profile + "hide", 1).expect(200);
   expect((await get("student2", "institution?view=alumni")).total).toBe(0);
+});
+test("private reminders support scoped read state and a separate daily opt-in", async () => {
+  const day = today();
+  await call("admin", "post", "fees", {
+    email: "student@college.test",
+    amount: 20000,
+    title: "Private reminder",
+    due: day,
+  }).expect(201);
+  const path = "inbox?q=Private%20reminder&filter=Unread";
+  const row = (await get("student", path)).items[0];
+  expect(row.kind).toBe("Fees");
+  expect((await get("student2", path)).total).toBe(0);
+  const mark = (role, read) => call(role, "post", "inbox/read", { keys: [row._id], read });
+  await mark("student2", true).expect(404);
+  await mark("student", true).expect(200);
+  expect((await get("student", path)).total).toBe(0);
+  await mark("student", false).expect(200);
+  const settings = { ...config, MAIL_FROM: "alerts@college.test", RESEND_API_KEY: "mock" };
+  const enabled = createApp(settings);
+  await request(enabled)
+    .post("/api/notifications")
+    .auth(tokens.student, { type: "bearer" })
+    .set("Origin", config.CLIENT_ORIGIN)
+    .send({ enabled: false, digest: true })
+    .expect(200);
+  const sent = [],
+    send = async (_, opts) => {
+      sent.push(opts.body);
+      return { ok: true };
+    };
+  const run = () => dispatchReminders(settings, send, new Date(day + "T10:00:00+05:30"));
+  await Promise.all([run(), run()]);
+  await run();
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toContain("/inbox");
+  expect(sent[0]).not.toContain("Private reminder");
+  await call("student", "post", "notifications", { enabled: false, digest: false }).expect(200);
+});
+test("approved leave, scoped cover and lecture completion", async () => {
+  const date = "2099-02-02",
+    path = "lectures?date=" + date;
+  const period = { course: c1, day: 1, start: "17:00", end: "18:00", room: "R55" };
+  const slot = (await call("hod", "post", "timetable", period).expect(201)).body.data.id;
+  await call("student", "get", path).expect(403);
+  expect((await get("faculty", path + "&filter=Uncovered&q=R55")).total).toBe(1);
+  const cover = { slot, date, version: null, email: "faculty2@college.test" };
+  await call("faculty", "post", "lectures/cover", cover).expect(403);
+  await call("hod", "post", "lectures/cover", cover).expect(200);
+  await call("hod", "post", "lectures/cover", cover).expect(409);
+  expect((await get("faculty2", path + "&filter=Covered")).items[0].code).toBe("CS101");
+  await call("hod", "delete", "timetable/" + slot, { version: 0 }).expect(409);
+  await call("hod", "post", "timetable", { ...period, course: c4, room: "R56" }).expect(409);
+  const done = { slot, date, version: 0, topic: "Data structures" };
+  await call("faculty", "post", "lectures/complete", done).expect(403);
+  await call("faculty2", "post", "lectures/complete", done).expect(409);
+  await call("hod", "post", "lectures/cover", { ...cover, email: null, version: 0 }).expect(200);
+  const past = { ...done, date: "2025-02-03", version: null };
+  await call("faculty", "post", "lectures/complete", past).expect(409);
+  await Slot.collection.updateOne(
+    { _id: new mongoose.Types.ObjectId(slot) },
+    { $set: { createdAt: new Date("2025-01-01"), updatedAt: new Date("2025-01-01") } },
+  );
+  await call("faculty2", "post", "lectures/complete", past).expect(403);
+  await call("faculty", "post", "lectures/complete", past).expect(200);
+  await call("faculty", "post", "lectures/complete", past).expect(409);
+  await call("hod", "delete", "timetable/" + slot, { version: 0 }).expect(200);
+  const saved = await get("hod", "lectures?date=" + past.date + "&report=all&filter=Completed");
+  expect(saved.report[0].topic).toBe(past.topic);
+  expect(saved.completed).toBe(1);
 });
 test("office can revoke student access but cannot target super admins", async () => {
   const revoke = (id) => call("admin", "post", "users/" + id + "/revoke", {});

@@ -20,6 +20,7 @@ const PublicOffice = lazy(() => import("./features/registry/PublicOffice"));
 import { teachingMenu } from "./features/teaching/data";
 import Directory from "./features/registrar/Directory";
 import { registry } from "./features/registrar/resources";
+import Inbox from "./features/inbox/Inbox";
 import { Dashboard, Profile, Access, SettingsPage, DocumentsPage } from "./pages/Workspace";
 import "./styles.css";
 import "./interface.css";
@@ -71,6 +72,9 @@ function App() {
               )
             }
           />
+          <Route element={<ProtectedRoute resource="notices" />}>
+            <Route path="/inbox" element={<Inbox />} />
+          </Route>
           <Route element={<ProtectedRoute resource="institution" />}>
             <Route
               path="/institution"

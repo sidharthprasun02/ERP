@@ -19,6 +19,7 @@ function model(name, fields, index) {
   schema.index(index, { unique: true });
   if (name === "Exam") {
     schema.index({ date: 1, room: 1 });
+    schema.index({ invigilator: 1, date: 1 });
     schema.index({ "candidates.student": 1, date: 1 });
   }
   if (fields.student) schema.index({ student: 1, course: 1 });
@@ -81,6 +82,7 @@ export const Exam = model(
     capacity: { type: Number, min: 1, max: 2000, required: true },
     phase: { type: String, enum: phases, default: "Scheduled" },
     candidates: [candidate],
+    invigilator: { type: Schema.Types.ObjectId, ref: "User" },
     updatedBy: ref("User"),
   },
   { course: 1 },

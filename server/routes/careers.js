@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { types, stages } from "../models/Careers.js";
+import { types, stages, Resume } from "../models/Careers.js";
 import { id } from "../config/academicValidation.js";
 import { checkPermission } from "../middleware/auth.js";
 import { fail, validate, ok } from "../utils/http.js";
@@ -47,6 +47,34 @@ const version = z.number().int().nonnegative();
 const company = { name: text(100), sector: text(80), email: z.email().max(254).toLowerCase() };
 const deadline = z.iso.date();
 const note = text(600);
+const link = z
+  .url({ protocol: /^https$/ })
+  .max(500)
+  .refine((s) => {
+    const u = new URL(s);
+    return !u.username && !u.password;
+  });
+careers.post(
+  "/careers/resume",
+  checkPermission("careers", "apply"),
+  validate(z.strictObject({ url: link.nullable() })),
+  async (req, res) => {
+    const student = req.user._id;
+    ok(
+      res,
+      await mutate(async () => {
+        if (req.body.url)
+          await Resume.findOneAndUpdate(
+            { student },
+            { $set: { url: req.body.url } },
+            { upsert: true, runValidators: true },
+          );
+        else await Resume.deleteOne({ student });
+        return { id: String(student) };
+      }),
+    );
+  },
+);
 const actions = {
   register: ["manage", company],
   edit: ["manage", { version, ...company }],
@@ -71,14 +99,8 @@ const actions = {
     {
       version,
       statement: text(1500),
-      portfolio: z
-        .url({ protocol: /^https$/ })
-        .max(500)
-        .refine((s) => {
-          const u = new URL(s);
-          return !u.username && !u.password;
-        })
-        .optional(),
+      portfolio: link.optional(),
+      resume: link.optional(),
     },
   ],
   review: [
@@ -87,6 +109,11 @@ const actions = {
       version,
       status: z.enum(["Shortlisted", "Interview", "Offered", "Rejected", "Joined", "Completed"]),
       date: z.iso.date().optional(),
+      start: z
+        .string()
+        .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+        .optional(),
+      letter: link.optional(),
       note,
     },
   ],
@@ -102,6 +129,9 @@ for (const [action, [permission, fields]] of Object.entries(actions)) {
         fail(400, "Invalid record ID.");
       if (req.body.date && !["Joined", "Completed", "Interview"].includes(req.body.status))
         fail(400, "Unexpected date.");
+      if (req.body.letter && req.body.status !== "Offered")
+        fail(400, "Attach a letter only when offering a position.");
+      if (req.body.start && req.body.status !== "Interview") fail(400, "Unexpected time.");
       const data = await mutate(async () => ({
         id: (await change(req.user, req.params.id, action, req.body)).id,
       }));

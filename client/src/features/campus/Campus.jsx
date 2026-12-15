@@ -7,6 +7,8 @@ import { useList } from "../teaching/data";
 import { api, message } from "../../api/http";
 import "./campus.css";
 import { Pass } from "../registry/Document";
+import Library from "./Library";
+import { useSearchParams } from "react-router-dom";
 
 const services = {
   Library: {
@@ -18,7 +20,7 @@ const services = {
     end: "Return by",
     close: "Return book",
     activity: "Loans",
-    hint: "Browse titles, request a copy and check return dates.",
+    hint: "Reserve a copy even when all copies are out. Check Loans & requests for your place in line.",
   },
   Hostel: {
     icon: BedDouble,
@@ -57,6 +59,7 @@ function Editor({ kind, dialog, close, done, today }) {
     event.preventDefault();
     const values = Object.fromEntries(new FormData(event.currentTarget));
     if (values.capacity) values.capacity = Number(values.capacity);
+    if (values.dailyFine !== undefined) values.dailyFine = Number(values.dailyFine);
     if (action === "create") values.kind = kind;
     else values.version = row.__v;
     setBusy(true);
@@ -108,6 +111,13 @@ function Editor({ kind, dialog, close, done, today }) {
               />
             </label>
             {field("capacity", service.capacity, { type: "number", min: 1, max: 1000 })}
+            {kind === "Library" &&
+              field("dailyFine", "Overdue estimate · ₹ per day", {
+                type: "number",
+                min: 0,
+                max: 1000,
+                defaultValue: row?.dailyFine ?? 0,
+              })}
           </>
         )}
         {action === "assign" && field("email", "Student email", { type: "email", maxLength: 254 })}
@@ -127,7 +137,13 @@ function Editor({ kind, dialog, close, done, today }) {
           </p>
         )}
         {action === "request" && (
-          <p>The office will review your request. Availability can change before approval.</p>
+          <p>
+            {kind === "Library"
+              ? "Reservations are served in order. Visit the library when a copy is ready. Late return estimate ₹" +
+                (row.dailyFine || 0) +
+                " per day."
+              : "The office will review your request. Availability can change before approval."}
+          </p>
         )}
         {action === "archive" && (
           <p>
@@ -179,8 +195,14 @@ function Panel({ kind, view, switchView }) {
             ) : (
               <>
                 <strong>
-                  {r.capacity - r.used} of {r.capacity} free
+                  {kind === "Library" ? Math.max(0, r.free - r.waiting) : r.capacity - r.used} of{" "}
+                  {r.capacity} available
                 </strong>
+                {kind === "Library" && (
+                  <p>
+                    {r.waiting} reserved · ₹{r.dailyFine || 0}/day overdue
+                  </p>
+                )}
                 <progress aria-label={r.name + " units in use"} value={r.used} max={r.capacity} />
               </>
             )}
@@ -191,19 +213,21 @@ function Panel({ kind, view, switchView }) {
             {staff ? (
               <>
                 {!r.archived &&
-                  r.used < r.capacity &&
+                  r.used + (r.waiting || 0) < r.capacity &&
                   act(
                     r,
                     "assign",
                     kind === "Library" ? "Issue book" : "Assign " + service.unit.toLowerCase(),
                   )}
-                {!r.archived && !r.used && act(r, "edit", "Edit")}
-                {!r.used && act(r, "archive", r.archived ? "Restore" : "Archive")}
+                {!r.archived && !r.used && !r.waiting && act(r, "edit", "Edit")}
+                {!r.used && !r.waiting && act(r, "archive", r.archived ? "Restore" : "Archive")}
               </>
             ) : r.mine ? (
               <button className="student-link" onClick={switchView}>
                 {r.mine} →
               </button>
+            ) : kind === "Library" ? (
+              act(r, "request", r.free > r.waiting ? "Reserve book" : "Join waitlist")
             ) : r.used === r.capacity ? (
               "Full"
             ) : (
@@ -233,6 +257,16 @@ function Panel({ kind, view, switchView }) {
               </p>
             )}
             {r.decision && <p>{r.decision}</p>}
+            {r.position && (
+              <p>
+                {r.ready ? "Ready for issue" : "Waiting"} · #{r.position}
+              </p>
+            )}
+            {r.lateDays > 0 && (
+              <p>
+                {r.lateDays} days late · ₹{r.fine} estimated
+              </p>
+            )}
           </>
         ),
         Dates: (r) => (
@@ -258,7 +292,8 @@ function Panel({ kind, view, switchView }) {
             {r.status === "Pending" &&
               (staff ? (
                 <>
-                  {act(r, "approve", "Approve")}
+                  {(kind !== "Library" || r.ready) &&
+                    act(r, "approve", kind === "Library" ? "Issue reserved copy" : "Approve")}
                   {act(r, "decline", "Decline")}
                 </>
               ) : (
@@ -266,7 +301,8 @@ function Panel({ kind, view, switchView }) {
               ))}
             {staff && r.status === "Active" && (
               <>
-                {act(r, "renew", "Extend date")}
+                {(kind !== "Library" || (r.due >= list.data.today && r.waiting <= r.free)) &&
+                  act(r, "renew", "Extend date")}
                 {act(r, "close", service.close)}
               </>
             )}
@@ -289,6 +325,7 @@ function Panel({ kind, view, switchView }) {
             </button>
           ))}
         </div>
+        {kind === "Library" && <Library staff={staff} />}
         {staff && inventory && (
           <Button onClick={() => open({ action: "create", title: "Add " + service.item })}>
             <Plus size={16} /> Add {service.item}
@@ -307,7 +344,10 @@ function Panel({ kind, view, switchView }) {
           }
           filters={
             inventory
-              ? ["Available", "Full", ...(staff ? ["Archived"] : [])]
+              ? [
+                  ...(kind === "Library" ? ["On shelf", "All loaned"] : ["Available", "Full"]),
+                  ...(staff ? ["Archived"] : []),
+                ]
               : ["Pending", "Active", "Overdue", "Closed", "Declined", "Cancelled"]
           }
           sorts={
@@ -342,8 +382,9 @@ function Panel({ kind, view, switchView }) {
   );
 }
 export default function Campus() {
+  const [params] = useSearchParams();
   const [kind, setKind] = useState("Library"),
-    [view, setView] = useState("catalog");
+    [view, setView] = useState(params.get("view") === "loans" ? "activity" : "catalog");
   const { can } = useAuth();
   return (
     <section className="directory teaching campus">

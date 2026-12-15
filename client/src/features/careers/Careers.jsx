@@ -6,6 +6,38 @@ import { Tools, Records } from "../teaching/Controls";
 import { useList } from "../teaching/data";
 import Action, { Position } from "./Action";
 import "./careers.css";
+import { useSearchParams } from "react-router-dom";
+
+function Report({ summary }) {
+  const metrics = ["applications", "Interview", "Offered", "Accepted", "Joined", "Completed"];
+  const csv = metrics.map((k) => k + "," + (summary[k] || 0)).join("\r\n");
+  return (
+    <Card>
+      <div className="career-bar">
+        <h2>Application outcomes</h2>
+        <a
+          className="student-link"
+          download="career-outcomes.csv"
+          href={"data:text/csv;charset=utf-8," + encodeURIComponent("Metric,Count\r\n" + csv)}
+        >
+          Download CSV
+        </a>
+      </div>
+      <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 my-4">
+        {metrics.map((k) => (
+          <div key={k}>
+            <dt className="capitalize">{k}</dt>
+            <dd className="text-2xl font-semibold">{summary[k] || 0}</dd>
+          </div>
+        ))}
+      </dl>
+      <small>
+        Each application counts once per stage reached across all matching pages. Changing a filter
+        updates this report.
+      </small>
+    </Card>
+  );
+}
 
 const tabs = { openings: "Opportunities", applications: "Applications", companies: "Companies" };
 const filters = {
@@ -113,7 +145,11 @@ function Directory({ view, staff, navigate }) {
       Progress: (r) => (
         <>
           <Badge>{r.status}</Badge>
-          {r.history.at(-1).date && <p>{r.history.at(-1).date}</p>}
+          {r.history.at(-1).date && (
+            <p>
+              {r.history.at(-1).date} {r.history.at(-1).start && r.history.at(-1).start + " IST"}
+            </p>
+          )}
         </>
       ),
       Actions: (r) =>
@@ -134,6 +170,10 @@ function Directory({ view, staff, navigate }) {
               ? "Follow interviews, offers and joining dates."
               : "Deadlines close at the end of the listed date in India."}
         </p>
+        {!staff &&
+          view === "openings" &&
+          list.data &&
+          action(null, "resume", list.data.resume ? "Manage résumé" : "Save résumé")}
         {view === "companies" && (
           <Button onClick={() => open({ action: "register", title: "Register company" })}>
             <Plus size={16} />
@@ -176,10 +216,12 @@ function Directory({ view, staff, navigate }) {
           empty={"No matching " + tabs[view].toLowerCase() + "."}
         />
       </Card>
+      {staff && list.data?.summary && <Report summary={list.data.summary} />}
       {dialog && (
         <Action
           dialog={dialog}
           today={list.data?.today}
+          resume={list.data?.resume}
           close={() => open(null)}
           done={() => {
             open(null);
@@ -195,7 +237,10 @@ function Directory({ view, staff, navigate }) {
 export default function Careers() {
   const { can } = useAuth();
   const staff = can("manage", "careers");
-  const [view, navigate] = useState("openings");
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("view");
+  const view = tab === "applications" || (staff && tab === "companies") ? tab : "openings";
+  const navigate = (view) => setParams({ view });
   return (
     <section className="directory teaching careers">
       <h1>Placements & internships</h1>

@@ -96,9 +96,23 @@ export const Subscription = model(
     user: { type: Schema.Types.ObjectId, ref: "User", required: true },
     since: Date,
     checked: { type: Date, index: true },
+    notices: { type: Boolean, default: true },
+    digest: { type: Boolean, default: false },
+    digestDay: String,
+    digestCheck: Date,
+    digestLease: Date,
     retryAfter: Date,
   },
   { user: 1 },
+);
+export const InboxRead = model(
+  "InboxRead",
+  {
+    user: ref("User"),
+    key: line(64),
+    expires: { type: Date, required: true, expires: 0 },
+  },
+  { user: 1, key: 1 },
 );
 export const Audit = model("Audit", {
   actor: ref("User"),
@@ -110,5 +124,7 @@ export const Audit = model("Audit", {
 });
 export const initOperations = () =>
   Promise.all(
-    [Assignment, Submission, Notice, Invoice, Audit, Family, Subscription].map((m) => m.init()),
+    [Assignment, Submission, Notice, Invoice, Audit, Family, Subscription, InboxRead].map((m) =>
+      m.init(),
+    ),
   );

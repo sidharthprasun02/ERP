@@ -35,6 +35,7 @@ export const exportLimit = () =>
     skip: (req) =>
       !(
         /^\/fees\/report\/?$/i.test(req.path) ||
+        /^\/campus\/library\/report\/?$/i.test(req.path) ||
         /^\/institution\/events\/[^/]+\/roster\/?$/i.test(req.path) ||
         /^\/exams\/[^/]+\/report\/?$/i.test(req.path) ||
         req.query.report === "all"

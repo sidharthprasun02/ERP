@@ -14,6 +14,7 @@ const facility = new Schema(
     capacity: { type: Number, min: 1, max: 1000, required: true, validate: Number.isInteger },
     used: { type: Number, min: 0, default: 0 },
     archived: { type: Boolean, default: false },
+    dailyFine: { type: Number, min: 0, max: 1000, validate: Number.isInteger },
   },
   options,
 );
@@ -31,12 +32,14 @@ const allocation = new Schema(
     unit: { type: Number, min: 1, max: 1000 },
     due: String,
     issued: String,
+    dailyFine: { type: Number, min: 0, max: 1000, validate: Number.isInteger },
     closed: String,
     decision: { type: String, maxlength: 240 },
   },
   options,
 );
 allocation.index({ student: 1, kind: 1, status: 1 });
+allocation.index({ facility: 1, status: 1, createdAt: 1, _id: 1 });
 allocation.index({ kind: 1, status: 1, due: 1 });
 allocation.index(
   { facility: 1, unit: 1 },

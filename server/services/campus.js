@@ -5,6 +5,93 @@ import { today } from "./operations.js";
 
 const conflict = (message) => fail(409, message);
 const open = { $in: ["Pending", "Active"] };
+const queueOrder = { createdAt: 1, _id: 1 };
+export function assessment(row, day = today()) {
+  const lateDays =
+    row.due && ["Active", "Closed"].includes(row.status)
+      ? Math.max(0, (Date.parse(row.closed || day) - Date.parse(row.due)) / 86400000)
+      : 0;
+  return { lateDays, fine: lateDays * (row.dailyFine || 0) };
+}
+export async function readyBooks(student) {
+  const rows = await Allocation.find({ student, kind: "Library", status: "Pending" })
+    .select("facility snapshot.name status createdAt")
+    .lean();
+  if (rows.length) await libraryRows(rows, false);
+  return rows.filter((r) => r.ready);
+}
+async function libraryRows(items, inventory) {
+  const ids = items.map((r) => (inventory ? r._id : r.facility));
+  const queue = await Allocation.find({ facility: { $in: ids }, status: "Pending" })
+    .sort(queueOrder)
+    .select("facility")
+    .lean();
+  const positions = new Map(),
+    counts = new Map();
+  for (const q of queue) {
+    const key = String(q.facility),
+      position = (counts.get(key) || 0) + 1;
+    counts.set(key, position);
+    positions.set(String(q._id), position);
+  }
+  const titles = inventory
+    ? items
+    : await Facility.find({ _id: { $in: ids } })
+        .select("used capacity")
+        .lean();
+  const stock = new Map(titles.map((t) => [String(t._id), t.capacity - t.used]));
+  for (const r of items) {
+    const key = String(inventory ? r._id : r.facility);
+    r.waiting = counts.get(key) || 0;
+    r.free = stock.get(key) || 0;
+    if (!inventory) {
+      Object.assign(r, assessment(r));
+      if (r.status === "Pending") {
+        r.position = positions.get(String(r._id));
+        r.ready = r.position <= r.free;
+      }
+    }
+  }
+}
+export async function libraryReport() {
+  const [stock] = await Facility.aggregate([
+    { $match: { kind: "Library", archived: false } },
+    {
+      $group: {
+        _id: null,
+        titles: { $sum: 1 },
+        copies: { $sum: "$capacity" },
+        issued: { $sum: "$used" },
+      },
+    },
+  ]);
+  const day = today();
+  const summary = {
+    titles: stock?.titles || 0,
+    copies: stock?.copies || 0,
+    issued: stock?.issued || 0,
+    waiting: 0,
+    returned: 0,
+    overdue: 0,
+    estimated: 0,
+  };
+  const groups = await Allocation.aggregate([
+    { $match: { kind: "Library", status: { $in: ["Pending", "Closed", "Active"] } } },
+    { $group: { _id: "$status", count: { $sum: 1 } } },
+  ]);
+  for (const g of groups) {
+    if (g._id === "Pending") summary.waiting = g.count;
+    if (g._id === "Closed") summary.returned = g.count;
+  }
+  for await (const loan of Allocation.find({ kind: "Library", status: "Active", due: { $lt: day } })
+    .select("status due dailyFine")
+    .lean()
+    .cursor()) {
+    summary.overdue++;
+    summary.estimated += assessment(loan, day).fine;
+  }
+  return { day, summary };
+}
 async function load(Model, id, version, where = {}) {
   const doc = await Model.findOne({ _id: id, ...where });
   if (!doc) fail(404, "Record unavailable.");
@@ -22,8 +109,9 @@ export async function catalog(user, q) {
   if (inventory) {
     if (student || filter !== "Archived") where.archived = false;
     else where.archived = true;
-    if (filter === "Available") where.$expr = { $lt: ["$used", "$capacity"] };
-    if (filter === "Full") where.$expr = { $eq: ["$used", "$capacity"] };
+    if (filter === "Available" || filter === "On shelf")
+      where.$expr = { $lt: ["$used", "$capacity"] };
+    if (filter === "Full" || filter === "All loaned") where.$expr = { $eq: ["$used", "$capacity"] };
     if (q.q) where.$or = search;
   } else {
     if (student) where.student = user._id;
@@ -56,6 +144,7 @@ export async function catalog(user, q) {
     if (!student) cursor.populate("student", "name email");
   }
   const [items, total] = await Promise.all([cursor.lean(), Model.countDocuments(where)]);
+  if (kind === "Library") await libraryRows(items, inventory);
   if (!inventory)
     for (const row of items) {
       row.facility = row.snapshot;
@@ -73,9 +162,15 @@ export async function catalog(user, q) {
 
 export async function manage(actor, action, id, input) {
   const { version, ...fields } = input;
-  if (action === "create") return Facility.create(fields);
+  if (action === "create") {
+    if (fields.kind !== "Library" && fields.dailyFine !== undefined)
+      fail(400, "Fine rates apply only to books.");
+    return Facility.create(fields);
+  }
   if (["edit", "archive"].includes(action)) {
     const item = await load(Facility, id, version);
+    if (item.kind !== "Library" && fields.dailyFine !== undefined)
+      fail(400, "Fine rates apply only to books.");
     if (item.used || (await Allocation.exists({ facility: id, status: "Pending" })))
       conflict("Finish open requests and allocations first.");
     if (action === "archive") item.archived = !item.archived;
@@ -85,7 +180,11 @@ export async function manage(actor, action, id, input) {
   let item, entry;
   if (["request", "assign"].includes(action)) {
     item = await load(Facility, id, version);
-    if (item.archived || item.used >= item.capacity) conflict("No units available.");
+    if (
+      item.archived ||
+      (item.used >= item.capacity && !(action === "request" && item.kind === "Library"))
+    )
+      conflict("No units available.");
     const student =
       action === "request"
         ? actor
@@ -123,6 +222,14 @@ export async function manage(actor, action, id, input) {
       return entry.save();
     }
     if (action === "renew") {
+      if (item.kind === "Library") {
+        if (entry.due < today()) conflict("Return the overdue book before borrowing again.");
+        if (
+          (await Allocation.countDocuments({ facility: item._id, status: "Pending" })) >
+          item.capacity - item.used
+        )
+          conflict("Another reader is waiting for this copy.");
+      }
       if (input.due <= entry.due || input.due < today()) fail(400, "Choose a later date.");
       entry.due = input.due;
       return entry.save();
@@ -132,6 +239,17 @@ export async function manage(actor, action, id, input) {
   }
   if (input.due < today()) fail(400, "Choose today or a later date.");
   if (item.archived || item.used >= item.capacity) conflict("No units available.");
+  if (item.kind === "Library") {
+    const free = item.capacity - item.used;
+    const next = await Allocation.find({ facility: item._id, status: "Pending" })
+      .sort(queueOrder)
+      .limit(free)
+      .select("_id")
+      .lean();
+    if (action === "approve" ? !next.some((r) => entry._id.equals(r._id)) : next.length >= free)
+      conflict("Available copies are reserved for earlier requests.");
+    entry.dailyFine = item.dailyFine || 0;
+  }
   const taken = new Set(
     await Allocation.distinct("unit", { facility: item._id, status: "Active" }),
   );

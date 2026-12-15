@@ -33,11 +33,32 @@ export async function admit(e, name) {
   const jpg = await blob("image/jpeg");
   return pagesToPdf([new Uint8Array(await jpg.arrayBuffer())]);
 }
-export function report({ exam: e, items }) {
+function csv(rows) {
   const cell = (v) => {
     const value = String(v ?? "");
     return '"' + (/^[\s]*[=+@-]/.test(value) ? "'" : "") + value.replaceAll('"', '""') + '"';
   };
+  return new Blob(["\uFEFF" + rows.map((row) => row.map(cell).join(",")).join("\r\n")], {
+    type: "text/csv;charset=utf-8",
+  });
+}
+export function seating({ exam: e, items }) {
+  return csv([
+    ["Course", "Exam", "Date", "Time IST", "Room", "Seat", "Roll", "Name", "Signature"],
+    ...items.map((r) => [
+      e.code,
+      e.title,
+      e.date,
+      e.start + "-" + e.end,
+      e.room,
+      r.seat,
+      r.rollNumber,
+      r.name,
+      "",
+    ]),
+  ]);
+}
+export function report({ exam: e, items }) {
   const rows = [
     [
       "Course",
@@ -76,9 +97,7 @@ export function report({ exam: e, items }) {
       c.original,
     ]),
   ];
-  return new Blob(["\uFEFF" + rows.map((row) => row.map(cell).join(",")).join("\r\n")], {
-    type: "text/csv;charset=utf-8",
-  });
+  return csv(rows);
 }
 export function calendar(e) {
   const stamp = (date) =>

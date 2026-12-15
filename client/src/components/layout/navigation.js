@@ -1,5 +1,5 @@
 const groups = [
-  ["Workspace", ["/", "/notices", "/desk", "/support"]],
+  ["Workspace", ["/", "/inbox", "/notices", "/desk", "/support"]],
   [
     "Academics",
     [
@@ -26,11 +26,12 @@ const shortcuts = {
   accountant: ["/", "/fees", "/registry", "/institution"],
 };
 const synonyms = {
+  "/inbox": "email reminders notifications alerts",
   "/institution": "events alumni",
   "/registry": "scholarships",
   "/support": "feedback",
   "/campus": "library hostel transport bus book",
-  "/desk": "qr id",
+  "/desk": "qr id lectures substitute cover workload",
   "/fees": "payment receipt scholarship invoice",
   "/exams": "admit card exam seat",
   "/profile": "install mobile offline alerts",

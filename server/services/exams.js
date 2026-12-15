@@ -1,5 +1,7 @@
 import { Exam, Mark } from "../models/Teaching.js";
 import { Enrollment } from "../models/Academic.js";
+import { User } from "../models/User.js";
+import { Lecture } from "../models/Lecture.js";
 import { grade } from "../config/grading.js";
 import { fail } from "../utils/http.js";
 import { target, mutate } from "./registrar.js";
@@ -40,11 +42,15 @@ async function find(actor, id) {
 }
 export async function examList(actor, q) {
   const student = actor.role === "student";
-  const where = student
-    ? { "candidates.student": actor._id }
-    : { course: { $in: await courseIds(actor) } };
-  if (q.filter) where.phase = q.filter;
+  const duty = q.filter === "Duties";
+  const where = duty
+    ? { invigilator: actor._id, phase: "Scheduled" }
+    : student
+      ? { "candidates.student": actor._id }
+      : { course: { $in: await courseIds(actor) } };
+  if (q.filter && !duty) where.phase = q.filter;
   const exams = await Exam.find(where)
+    .populate("invigilator", "name")
     .populate("course", "code name batch section semester")
     .lean();
   const marks = student
@@ -60,6 +66,8 @@ export async function examList(actor, q) {
       if (!student)
         return {
           ...row,
+          duty,
+          invigilator: e.invigilator?.name,
           count: e.candidates.length,
           pending: e.candidates.filter((c) => c.request && !c.decision).length,
         };
@@ -81,6 +89,23 @@ export async function examList(actor, q) {
     .filter((r) => match(q.q, r.title, r.code, r.name, r.room, r.group));
   return pageOf(rows, q);
 }
+export async function seating(actor, id) {
+  const duty =
+    actor.role === "faculty"
+      ? await Exam.findOne({ _id: id, invigilator: actor._id, phase: "Scheduled" })
+      : null;
+  const e = duty || (await find(actor, id));
+  await e.populate("course", "code name batch section semester");
+  await e.populate("candidates.student", "name");
+  return {
+    exam: summary(e, e.course),
+    items: e.candidates.map((c) => ({
+      seat: c.seat,
+      rollNumber: c.rollNumber,
+      name: c.student.name,
+    })),
+  };
+}
 export async function roster(actor, id, q) {
   const e = await find(actor, id);
   const course = await target("courses", e.course, actor);
@@ -100,6 +125,11 @@ export async function roster(actor, id, q) {
     ...grade(index.get(c.student.id)),
   }));
   const exam = summary(e, course);
+  if (e.invigilator) {
+    const person = await User.findById(e.invigilator).select("name email active");
+    exam.invigilator = person?.name;
+    if (["admin", "super_admin", "hod"].includes(actor.role)) exam.invigilatorEmail = person?.email;
+  }
   if (!q) return { exam, items: rows };
   const filtered = rows.filter(
     (r) =>
@@ -111,17 +141,53 @@ export async function roster(actor, id, q) {
             ? r.request && !r.decision
             : r.total === null)),
   );
-  return { ...pageOf(filtered, q), exam, missing: rows.filter((r) => r.total === null).length };
+  const complete = rows.filter((r) => r.total !== null);
+  const passed = complete.filter((r) => r.points > 0).length;
+  const stats = {
+    graded: complete.length,
+    passed,
+    average: complete.length
+      ? Number((complete.reduce((n, r) => n + r.total, 0) / complete.length).toFixed(1))
+      : null,
+    highest: complete.length ? Math.max(...complete.map((r) => r.total)) : null,
+    bands: complete.reduce((counts, r) => {
+      counts[r.letter] = (counts[r.letter] || 0) + 1;
+      return counts;
+    }, {}),
+  };
+  return { ...pageOf(filtered, q), exam, stats, missing: rows.length - complete.length };
 }
 export function schedule(actor, input) {
   return mutate(async () => {
-    const { course: id, version, ...fields } = input;
+    const { course: id, version, invigilatorEmail, ...fields } = input;
     const course = await target("courses", id, actor);
     const old = await Exam.findOne({ course: id });
     requireState(
       old ? old.phase === "Scheduled" && old.__v === version : version === null,
       "Only one exam per course is supported. Refresh before editing.",
     );
+    let invigilator = old?.invigilator;
+    if (invigilatorEmail === null) invigilator = null;
+    if (invigilatorEmail) {
+      const person = await User.findOne({
+        email: invigilatorEmail,
+        role: "faculty",
+        active: true,
+        department: course.department,
+      });
+      if (!person) fail(400, "Choose an active faculty member in the course department.");
+      invigilator = person._id;
+    }
+    if (
+      await Lecture.exists({
+        date: fields.date,
+        instructor: { $in: [course.faculty, invigilator].filter(Boolean) },
+        start: { $lt: fields.end },
+        end: { $gt: fields.start },
+        completedAt: null,
+      })
+    )
+      fail(409, "A faculty member has a substitute assignment at this time.");
     const enrolled = await Enrollment.find(cohort(course)).sort({ rollNumber: 1 }).lean();
     requireState(
       enrolled.length > 0 && enrolled.length <= fields.capacity,
@@ -151,12 +217,15 @@ export function schedule(actor, input) {
         (e) =>
           e.room === fields.room ||
           same(e.course.faculty, course.faculty) ||
+          same(e.invigilator, course.faculty) ||
+          (invigilator &&
+            (same(invigilator, e.course.faculty) || same(invigilator, e.invigilator))) ||
           e.candidates.some((c) => ids.has(String(c.student))),
       ),
-      "Room, teacher or student timetable conflict.",
+      "Room, teacher, invigilator or student timetable conflict.",
     );
     const exam = old || new Exam({ course: id });
-    exam.set({ ...fields, candidates, updatedBy: actor._id });
+    exam.set({ ...fields, invigilator, candidates, updatedBy: actor._id });
     if (old) exam.increment();
     await exam.save();
     await Mark.updateMany({ course: id }, { $set: { withheld: true } });

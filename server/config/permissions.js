@@ -16,7 +16,7 @@ const office = {
   institution: [...employee, "review", "assets", "organize", "moderate", "report"],
   registry: ["read", "review", "documents", "issue", "fund"],
   support: ["read", "report", "resolve", "summary"],
-  desk: ["read", "verify", "review", "report", "capacity"],
+  desk: ["read", "verify", "review", "report", "capacity", "cover"],
   careers: ["read", "manage", "review"],
   family: ["read", "link", "revoke"],
   campus: ["read", "manage", "allocate"],
@@ -54,7 +54,7 @@ export const permissions = {
   hod: {
     institution: [...employee, "review"],
     support: ["read", "report", "plan", "summary"],
-    desk: ["read", "verify", "review", "report", "capacity"],
+    desk: ["read", "verify", "review", "report", "capacity", "cover"],
     exams: ["read", "schedule", "approve", "resolve", "report"],
     performance: read,
     ...academic,
@@ -72,7 +72,7 @@ export const permissions = {
   faculty: {
     institution: employee,
     support: ["read", "report"],
-    desk: ["read", "verify", "issue", "report"],
+    desk: ["read", "verify", "issue", "report", "complete"],
     exams: ["read", "score", "submit", "report"],
     ...academic,
     performance: read,

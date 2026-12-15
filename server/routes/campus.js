@@ -3,10 +3,13 @@ import { z } from "zod";
 import { id } from "../config/academicValidation.js";
 import { checkPermission } from "../middleware/auth.js";
 import { kinds, states } from "../models/Campus.js";
-import { catalog, manage } from "../services/campus.js";
+import { catalog, manage, libraryReport } from "../services/campus.js";
 import { mutate } from "../services/registrar.js";
 import { validate, ok, fail } from "../utils/http.js";
 export const campus = Router();
+campus.get("/campus/library/report", checkPermission("campus", "manage"), async (req, res) =>
+  ok(res, await libraryReport()),
+);
 const kind = z.enum(kinds);
 const common = {
   kind,
@@ -19,7 +22,7 @@ const query = z.discriminatedUnion("view", [
   z.strictObject({
     ...common,
     view: z.literal("catalog"),
-    filter: z.enum(["Available", "Full", "Archived"]).optional(),
+    filter: z.enum(["Available", "Full", "Archived", "On shelf", "All loaned"]).optional(),
     sort: z.enum(["name", "code", "capacity"]).default("name"),
   }),
   z.strictObject({
@@ -35,7 +38,12 @@ campus.get("/campus", checkPermission("campus", "read"), async (req, res) => {
   ok(res, await catalog(req.user, result.data));
 });
 const text = (n) => z.string().trim().min(1).max(n);
-const detail = { name: text(120), details: text(400), capacity: z.number().int().min(1).max(1000) };
+const detail = {
+  name: text(120),
+  details: text(400),
+  capacity: z.number().int().min(1).max(1000),
+  dailyFine: z.number().int().min(0).max(1000).optional(),
+};
 const version = z.number().int().nonnegative();
 const due = z.iso.date();
 const actions = {

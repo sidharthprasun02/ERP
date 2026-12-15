@@ -5,7 +5,7 @@ import { policy } from "../config/grading.js";
 import { phases } from "../models/Teaching.js";
 import { checkPermission } from "../middleware/auth.js";
 import { ok, fail, validate } from "../utils/http.js";
-import { examList, roster, schedule, changeExam } from "../services/exams.js";
+import { examList, roster, schedule, changeExam, seating } from "../services/exams.js";
 export const exams = Router();
 const allow = (action) => checkPermission("exams", action);
 const version = z.number().int().nonnegative();
@@ -18,12 +18,14 @@ const query = z.strictObject({
   page: z.coerce.number().int().min(1).max(100000).default(1),
   order: z.enum(["asc", "desc"]).default("asc"),
   sort: z.enum(["date", "code", "room", "seat", "name", "rollNumber", "total"]).default("date"),
-  filter: z.enum([...phases, "Held", "Requests", "Incomplete"]).optional(),
+  filter: z.enum([...phases, "Held", "Requests", "Incomplete", "Duties"]).optional(),
 });
 exams.get("/exams", allow("read"), async (req, res) => {
   const parsed = query.safeParse(req.query);
   if (!parsed.success) fail(400, "Invalid exam search.");
   const q = parsed.data;
+  if (q.filter === "Duties" && (req.user.role !== "faculty" || q.exam))
+    fail(403, "Faculty duties only.");
   if (q.exam && req.user.role === "student") fail(403, "Staff roster only.");
   ok(res, q.exam ? await roster(req.user, q.exam, q) : await examList(req.user, q));
 });
@@ -41,6 +43,7 @@ exams.post(
         end: clock,
         room: text(48).transform((s) => s.toUpperCase().replace(/\s+/g, " ")),
         capacity: z.number().int().min(1).max(2000),
+        invigilatorEmail: z.email().max(254).toLowerCase().nullable().optional(),
       })
       .refine((x) => x.start < x.end, "End time must follow start time."),
   ),
@@ -50,6 +53,9 @@ exams.param("id", (req, res, next, value) => {
   if (!id.safeParse(value).success) fail(400, "Invalid exam ID.");
   next();
 });
+exams.get("/exams/:id/seating", allow("report"), async (req, res) =>
+  ok(res, await seating(req.user, req.params.id)),
+);
 exams.get("/exams/:id/report", allow("report"), async (req, res) =>
   ok(res, await roster(req.user, req.params.id)),
 );

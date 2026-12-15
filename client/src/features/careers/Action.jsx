@@ -25,6 +25,11 @@ function History({ row }) {
         {row.student?.name} · {row.rollNumber} · Semester {row.semester}
       </p>
       <p className="career-copy">{row.statement}</p>
+      {row.resume && (
+        <a className="student-link" href={row.resume} target="_blank" rel="noopener noreferrer">
+          View résumé ↗
+        </a>
+      )}
       {row.portfolio && (
         <a className="student-link" href={row.portfolio} rel="noopener noreferrer" target="_blank">
           View portfolio ↗
@@ -36,17 +41,28 @@ function History({ row }) {
             <strong>{event.status}</strong> · {date(event.at)}
             {event.date && (
               <p>
-                {event.status === "Interview" ? "Interview date" : "Effective date"} · {event.date}
+                {event.status === "Interview" ? "Interview date" : "Effective date"} · {event.date}{" "}
+                {event.start && event.start + " IST"}
               </p>
             )}
             <p className="career-copy">{event.note}</p>
+            {event.letter && (
+              <a
+                className="student-link"
+                href={event.letter}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Open offer letter ↗
+              </a>
+            )}
           </li>
         ))}
       </ol>
     </>
   );
 }
-export default function Action({ dialog, today, done, close }) {
+export default function Action({ dialog, today, resume, done, close }) {
   const { action, row, title } = dialog;
   const { announce } = useAuth();
   const [busy, setBusy] = useState(false),
@@ -77,10 +93,20 @@ export default function Action({ dialog, today, done, close }) {
     if (row) values.version = row.__v;
     if (values.semester) values.semester = Number(values.semester);
     if (!values.portfolio) delete values.portfolio;
+    if (!values.resume) delete values.resume;
+    if (!values.letter) delete values.letter;
+    if (action === "resume" && !values.url) values.url = null;
     setBusy(true);
     fail("");
     try {
-      await api.post(row ? "/careers/" + row._id + "/" + action : "/careers", values);
+      await api.post(
+        action === "resume"
+          ? "/careers/resume"
+          : row
+            ? "/careers/" + row._id + "/" + action
+            : "/careers",
+        values,
+      );
       announce(action === "apply" ? "Application sent to the placement office" : "Careers updated");
       done();
     } catch (e) {
@@ -96,6 +122,20 @@ export default function Action({ dialog, today, done, close }) {
       }}
     >
       <form className="career-form" onSubmit={save}>
+        {action === "resume" && (
+          <>
+            <p>
+              Save an HTTPS link to reuse on future applications. Clear the field and save to remove
+              it. Submitted links stay in the application history.
+            </p>
+            {field("url", "Résumé link", 500, {
+              type: "url",
+              pattern: "https://.+",
+              required: false,
+              defaultValue: resume,
+            })}
+          </>
+        )}
         {position && (
           <>
             <Position row={position} />
@@ -144,7 +184,13 @@ export default function Action({ dialog, today, done, close }) {
         {action === "apply" && (
           <>
             {area("statement", "Relevant skills, projects and experience", 1500)}
-            {field("portfolio", "Portfolio or résumé link (optional)", 500, {
+            {field("resume", "Résumé shared with the office (optional)", 500, {
+              type: "url",
+              pattern: "https://.+",
+              required: false,
+              defaultValue: resume,
+            })}
+            {field("portfolio", "Portfolio link (optional)", 500, {
               type: "url",
               placeholder: "https://",
               pattern: "https://.+",
@@ -163,7 +209,9 @@ export default function Action({ dialog, today, done, close }) {
               <select required name="status" value={stage} onChange={(e) => choose(e.target.value)}>
                 <option value="">Choose a decision</option>
                 {row.next.map((s) => (
-                  <option key={s}>{s}</option>
+                  <option key={s} value={s}>
+                    {s === "Interview" && row.status === "Interview" ? "Reschedule interview" : s}
+                  </option>
                 ))}
               </select>
             </label>
@@ -174,10 +222,18 @@ export default function Action({ dialog, today, done, close }) {
                 undefined,
                 { type: "date", ...(stage === "Interview" ? { min: today } : { max: today }) },
               )}
+            {stage === "Interview" &&
+              field("start", "Start time · IST", undefined, { type: "time" })}
+            {stage === "Offered" &&
+              field("letter", "Private offer letter link (optional)", 500, {
+                type: "url",
+                pattern: "https://.+",
+                required: false,
+              })}
             {area(
               "note",
               stage === "Interview"
-                ? "Time (IST), location and instructions"
+                ? "Location and instructions"
                 : "Note shared with student and office",
               600,
             )}

@@ -3,7 +3,7 @@ import { api, message } from "../../api/http";
 import { useAuth } from "../../hooks/useAuth";
 import { Button } from "../../components/ui";
 export default function Alerts() {
-  const { announce } = useAuth();
+  const { announce, user } = useAuth();
   const [data, set] = useState(null),
     [busy, wait] = useState(false),
     [error, fail] = useState("");
@@ -17,13 +17,18 @@ export default function Alerts() {
       });
     return () => controller.abort();
   }, []);
-  async function toggle() {
+  async function toggle(key) {
     wait(true);
     fail("");
     try {
-      const { data: result } = await api.post("/notifications", { enabled: !data.enabled });
-      set({ ...data, enabled: result.data.enabled });
-      announce(result.data.enabled ? "Email alerts enabled" : "Email alerts disabled");
+      const { data: result } = await api.post(
+        "/notifications",
+        data.configured
+          ? { enabled: data.enabled, digest: data.digest, [key]: !data[key] }
+          : { enabled: false, digest: false },
+      );
+      set({ ...data, ...result.data });
+      announce("Email preferences saved");
     } catch (e) {
       fail(message(e));
     } finally {
@@ -33,15 +38,30 @@ export default function Alerts() {
   return (
     <div className="flex flex-wrap gap-4 items-center my-5">
       {data &&
-        (data.configured || data.enabled ? (
+        (data.configured ? (
           <>
-            <p>Receive a sign-in link by email when new notices are posted.</p>
-            <Button busy={busy} onClick={toggle}>
-              {data.enabled ? "Turn off email alerts" : "Enable email alerts"}
+            <p>Get an email when new notices arrive.</p>
+            <Button busy={busy} onClick={() => toggle("enabled")}>
+              {data.enabled ? "Disable notice emails" : "Enable notice emails"}
             </Button>
+            {user.role !== "parent" && (
+              <div className="w-full flex flex-wrap items-center gap-4">
+                <p>Get one daily email for unread reminders after 8 am IST.</p>
+                <Button busy={busy} onClick={() => toggle("digest")}>
+                  {data.digest ? "Disable daily reminders" : "Enable daily reminders"}
+                </Button>
+              </div>
+            )}
           </>
         ) : (
-          <small>Email alerts are not configured for this campus.</small>
+          <>
+            <small>Email alerts are not configured for this campus.</small>
+            {(data.enabled || data.digest) && (
+              <Button busy={busy} onClick={() => toggle("enabled")}>
+                Disable all emails
+              </Button>
+            )}
+          </>
         ))}
       {error && <p role="alert">{error}</p>}
     </div>

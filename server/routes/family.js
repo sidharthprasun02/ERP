@@ -137,26 +137,33 @@ export function family(config) {
   });
   const configured = !!(config.RESEND_API_KEY && config.MAIL_FROM);
   router.get("/notifications", checkPermission("notices", "read"), async (req, res) => {
-    ok(res, { configured, enabled: !!(await Subscription.exists({ user: req.user._id })) });
+    const sub = await Subscription.findOne({ user: req.user._id });
+    ok(res, { configured, enabled: !!sub && sub.notices !== false, digest: !!sub?.digest });
   });
   router.post(
     "/notifications",
     checkPermission("notices", "read"),
-    validate(z.strictObject({ enabled: z.boolean() })),
+    validate(z.strictObject({ enabled: z.boolean(), digest: z.boolean().optional() })),
     async (req, res) => {
-      if (req.body.enabled && !configured) fail(409, "Email delivery is not configured.");
+      if ((req.body.enabled || req.body.digest) && !configured)
+        fail(409, "Email delivery is not configured.");
+      if (req.body.digest && req.user.role === "parent")
+        fail(403, "Reminders are unavailable for this account.");
       ok(
         res,
         await mutate(async () => {
           const user = req.user._id;
-          if (req.body.enabled)
-            await Subscription.updateOne(
-              { user },
-              { $setOnInsert: { user, since: new Date(), checked: new Date() } },
-              { upsert: true },
-            );
-          else await Subscription.deleteOne({ user });
-          return { id: String(user), enabled: req.body.enabled };
+          const sub = await Subscription.findOne({ user });
+          const digest = req.body.digest ?? !!sub?.digest;
+          if (req.body.enabled || digest) {
+            const now = new Date();
+            const record = sub || new Subscription({ user, since: now, checked: now });
+            if (!record.notices && req.body.enabled) record.checked = now;
+            record.notices = req.body.enabled;
+            record.digest = digest;
+            await record.save();
+          } else await Subscription.deleteOne({ user });
+          return { id: String(user), enabled: req.body.enabled, digest };
         }),
       );
     },

@@ -47,6 +47,8 @@ const event = new Schema(
     status: { type: String, enum: stages, required: true },
     note: line(600),
     date: String,
+    start: String,
+    letter: { type: String, maxlength: 500 },
     at: { type: Date, default: Date.now },
     actor: ref("User"),
   },
@@ -58,6 +60,7 @@ const application = new Schema(
     opening: ref("Opening"),
     statement: line(1500),
     portfolio: { type: String, maxlength: 500 },
+    resume: { type: String, maxlength: 500 },
     rollNumber: line(40),
     semester: Number,
     status: { type: String, enum: stages, default: "Applied" },
@@ -66,6 +69,9 @@ const application = new Schema(
   options,
 );
 application.index({ student: 1, opening: 1 }, { unique: true });
+const resume = new Schema({ student: ref("User"), url: line(500) }, options);
+resume.index({ student: 1 }, { unique: true });
+export const Resume = mongoose.model("Resume", resume, "erp_resumes");
 application.index({ opening: 1, status: 1 });
 application.index({ status: 1, updatedAt: -1 });
 export const Company = mongoose.model("Company", company, "erp_companies");

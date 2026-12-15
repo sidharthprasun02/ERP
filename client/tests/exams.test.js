@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { admit, calendar, report } from "../src/features/exams/files.js";
+import { admit, calendar, report, seating } from "../src/features/exams/files.js";
 const e = {
   _id: "1234",
   code: "CS101",
@@ -13,6 +13,15 @@ const e = {
   room: "Block B",
   version: 2,
 };
+test("seating sheets omit grades and protect spreadsheet cells", async () => {
+  const text = await seating({
+    exam: e,
+    items: [{ name: "=unsafe", seat: 1, rollNumber: "A1", internal: 23, request: "private" }],
+  }).text();
+  assert.ok(text.includes("'=unsafe"));
+  assert.ok(text.includes("Signature"));
+  assert.doesNotMatch(text, /private|Internal|23/);
+});
 test("calendar converts IST to UTC and escapes separators", async () => {
   const ics = await calendar(e).text();
   assert.ok(ics.includes("DTSTART:20261215T040000Z"));

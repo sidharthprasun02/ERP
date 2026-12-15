@@ -1,6 +1,6 @@
 import { createElement, useEffect, useState } from "react";
 import { QrCode } from "lucide-react";
-import { Menu, Search } from "lucide-react";
+import { Menu, Search, Bell } from "lucide-react";
 import FindPage from "./FindPage";
 import { navigation } from "./navigation";
 import { ScrollText } from "lucide-react";
@@ -18,6 +18,7 @@ import { teachingMenu } from "../../features/teaching/data";
 import { opsMenu } from "../../features/operations/menu";
 import { Brand, Modal, Button } from "../ui";
 const links = [
+  ["/inbox", "Inbox", Bell, "notices"],
   ["/", "Overview", LayoutDashboard, "dashboard"],
   ["/desk", "Academic desk", QrCode, "desk"],
   ["/support", "Student support", HeartHandshake, "support"],
@@ -137,6 +138,11 @@ export default function Shell() {
             <span>Find a page</span>
             <kbd>{navigator.platform.includes("Mac") ? "⌘ K" : "Ctrl K"}</kbd>
           </button>
+          {can("read", "notices") && (
+            <NavLink to="/inbox" aria-label="Inbox" className="hidden sm:inline-flex p-2">
+              <Bell size={19} />
+            </NavLink>
+          )}
           <span className="role-label hidden md:inline text-sm">{roles[user.role][0]}</span>
           <NavLink className="avatar" aria-label="My account" to="/profile">
             {user.name.slice(0, 1)}

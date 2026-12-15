@@ -15,6 +15,7 @@ export default function ExamDialog({ action, exam: e, candidate: c, title, close
     event.preventDefault();
     const payload = Object.fromEntries(new FormData(event.currentTarget));
     if (scheduling) {
+      if (!payload.invigilatorEmail) payload.invigilatorEmail = null;
       if (payload.start >= payload.end) return fail("End time must follow start time.");
       Object.assign(payload, { course, capacity: Number(payload.capacity) });
     }
@@ -78,6 +79,13 @@ export default function ExamDialog({ action, exam: e, candidate: c, title, close
             </div>
             {input("Room", "room", "text", { maxLength: 48 })}
             {input("Seat capacity", "capacity", "number", { min: 1, max: 2000 })}
+            {input("Invigilator · faculty email (optional)", "invigilatorEmail", "email", {
+              required: false,
+              maxLength: 254,
+            })}
+            <small>
+              Use an active faculty account in this department. Clear the email to remove a duty.
+            </small>
             <p>
               Saving assigns seats from current enrollment in roll number order. Existing marks for
               these students become private until publication. Edit the schedule to refresh seating.

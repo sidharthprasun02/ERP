@@ -5,7 +5,8 @@ import { api, message } from "../../api/http";
 import { Tools, Records } from "../teaching/Controls";
 import { useList } from "../teaching/data";
 import ExamDialog from "./ExamDialog";
-import { admit, download, report, calendar } from "./files";
+import { admit, download, report, calendar, seating } from "./files";
+import { useSearchParams } from "react-router-dom";
 import "./exams.css";
 import { saveExam } from "../../mobile";
 
@@ -17,7 +18,13 @@ export default function Exams() {
     [dialog, open] = useState(null),
     [busy, setBusy] = useState(false),
     [error, fail] = useState("");
-  const list = useList(!selected ? "/exams" : null, { sort: "date", order: "desc" });
+  const [search] = useSearchParams();
+  const duties = user.role === "faculty" && search.get("view") === "duties";
+  const list = useList(!selected ? "/exams" : null, {
+    sort: "date",
+    order: duties ? "asc" : "desc",
+    filter: duties ? "Duties" : undefined,
+  });
   const roster = useList(selected ? "/exams" : null, { sort: "seat" });
   function show(id) {
     select(id);
@@ -50,9 +57,12 @@ export default function Exams() {
         announce("Exam saved. Open My profile to manage offline exams.");
         return;
       }
-      if (kind === "report") {
-        const { data } = await api.get("/exams/" + exam._id + "/report");
-        download(report(data.data), exam.code + "-exam.csv");
+      if (kind === "report" || kind === "seating") {
+        const { data } = await api.get("/exams/" + exam._id + "/" + kind);
+        download(
+          kind === "seating" ? seating(data.data) : report(data.data),
+          exam.code + "-" + kind + ".csv",
+        );
       } else if (kind === "card") download(await admit(exam, user.name), exam.code + "-admit.pdf");
       else download(calendar(exam), exam.code + ".ics");
       announce("Download started");
@@ -88,6 +98,9 @@ export default function Exams() {
     Room: (r) => (
       <>
         {r.room}
+        {!student && (
+          <p>{r.invigilator ? "Invigilator · " + r.invigilator : "No invigilator assigned"}</p>
+        )}
         <p>{student ? "Seat " + r.seat : r.count + " / " + r.capacity + " seats"}</p>
       </>
     ),
@@ -105,7 +118,8 @@ export default function Exams() {
     ),
     Actions: (r) => (
       <div className="exam-actions">
-        {!student && <button onClick={() => show(r._id)}>Open register</button>}
+        {!student && !r.duty && <button onClick={() => show(r._id)}>Open register</button>}
+        {r.duty && fileButton(r, "seating", "Seating sheet CSV")}
         {student && fileButton(r, "card", "Admit card PDF")}
         {fileButton(r, "calendar", "Add to calendar")}
         {fileButton(r, "offline", "Save offline")}
@@ -169,6 +183,21 @@ export default function Exams() {
                 ? "Your exam calendar, seat assignments and results."
                 : "Schedule exams and manage results from submission through publication."}
             </p>
+            {user.role === "faculty" && (
+              <button
+                aria-pressed={list.params.filter === "Duties"}
+                onClick={() =>
+                  list.change({
+                    filter: list.params.filter === "Duties" ? undefined : "Duties",
+                    order: "asc",
+                    sort: "date",
+                    q: "",
+                  })
+                }
+              >
+                {list.params.filter === "Duties" ? "My courses" : "My invigilation duties"}
+              </button>
+            )}
             {allowed("schedule") && (
               <Button onClick={() => open({ action: "schedule", title: "Schedule exam" })}>
                 Schedule exam
@@ -178,7 +207,13 @@ export default function Exams() {
           <Tools
             list={list}
             placeholder="Exam, course or room"
-            filters={["Scheduled", "Submitted", "Approved", "Published"]}
+            filters={[
+              "Scheduled",
+              "Submitted",
+              "Approved",
+              "Published",
+              ...(user.role === "faculty" ? ["Duties"] : []),
+            ]}
             sorts={{ date: "Date", code: "Course", room: "Room" }}
           />
           <Card>
@@ -202,9 +237,11 @@ export default function Exams() {
               <p>
                 {e.date} · {e.start} – {e.end} IST · {e.room}
               </p>
-              <p>{roster.data.missing} incomplete results</p>
+              <p>Invigilator · {e.invigilator || "Unassigned"}</p>
+              <Results stats={roster.data.stats} missing={roster.data.missing} />
               <div className="exam-actions">
                 {fileButton(e, "report", "Download report CSV")}
+                {fileButton(e, "seating", "Seating sheet CSV")}
                 {e.phase === "Scheduled" && allowed("schedule") && (
                   <>
                     {action(e, "schedule", "Edit schedule")}
@@ -247,6 +284,48 @@ export default function Exams() {
             else (selected ? roster : list).reload();
           }}
         />
+      )}
+    </section>
+  );
+}
+function Results({ stats, missing }) {
+  const { graded, passed, average, highest, bands } = stats;
+  return (
+    <section aria-label="Overall exam performance" className="w-full">
+      <h3>Full register</h3>
+      <p>
+        {graded} graded · {missing} incomplete · Includes withheld results
+      </p>
+      {graded > 0 && (
+        <>
+          <dl className="grid grid-cols-2 sm:grid-cols-4 gap-4 my-4">
+            {Object.entries({
+              "Pass rate": Math.round((100 * passed) / graded) + "%",
+              Passed: passed,
+              Average: average,
+              Highest: highest,
+            }).map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd className="text-2xl font-semibold">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          {["O", "A+", "A", "B+", "B", "C", "P", "F"]
+            .filter((k) => bands[k])
+            .map((k) => (
+              <div key={k} className="flex items-center gap-3">
+                <span className="w-8">{k}</span>
+                <progress
+                  aria-label={"Grade " + k}
+                  className="flex-1 min-w-0 accent-blue-600"
+                  max={graded}
+                  value={bands[k]}
+                />
+                <span>{bands[k]}</span>
+              </div>
+            ))}
+        </>
       )}
     </section>
   );

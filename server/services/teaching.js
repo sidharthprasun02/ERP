@@ -1,5 +1,6 @@
 import { Course, Enrollment } from "../models/Academic.js";
 import { Types } from "mongoose";
+import { protectCover } from "./lectures.js";
 import { Attendance, Mark, Slot, Exam } from "../models/Teaching.js";
 import { User } from "../models/User.js";
 import { scope, target, mutate } from "./registrar.js";
@@ -259,6 +260,7 @@ export async function schedule(actor, data, id, remove = false) {
     if (slot) {
       await target("courses", slot.course, actor);
       if (slot.__v !== data.version) fail(409, "This class changed. Refresh and try again.");
+      await protectCover(slot._id);
       if (remove) {
         await slot.deleteOne();
         return { id };
@@ -266,6 +268,7 @@ export async function schedule(actor, data, id, remove = false) {
     }
     const { course, day, start, end, room } = data;
     const c = await target("courses", course, actor);
+    await protectCover(null, c.faculty, day, start, end);
     const conflicts = await Slot.find({
       day,
       start: { $lt: end },

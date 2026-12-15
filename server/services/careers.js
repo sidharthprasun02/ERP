@@ -1,4 +1,4 @@
-import { Company, Opening, Application } from "../models/Careers.js";
+import { Company, Opening, Application, Resume } from "../models/Careers.js";
 import { User } from "../models/User.js";
 import { Enrollment } from "../models/Academic.js";
 import { today } from "./operations.js";
@@ -7,7 +7,7 @@ import { fail } from "../utils/http.js";
 const office = {
   Applied: ["Shortlisted", "Rejected"],
   Shortlisted: ["Interview", "Rejected"],
-  Interview: ["Offered", "Rejected"],
+  Interview: ["Interview", "Offered", "Rejected"],
   Accepted: ["Joined"],
   Joined: ["Completed"],
 };
@@ -104,7 +104,29 @@ export async function directory(user, q) {
       } else r.count = stat?.count || 0;
     }
   }
-  return { items, total, page, size, today: date };
+  const extra = {};
+  if (student && view === "openings")
+    extra.resume = (await Resume.findOne({ student: user._id }))?.url || "";
+  if (!student && view === "applications") {
+    const [summary] = await Application.aggregate([
+      { $match: where },
+      {
+        $group: {
+          _id: null,
+          applications: { $sum: 1 },
+          ...Object.fromEntries(
+            ["Interview", "Offered", "Accepted", "Joined", "Completed"].map((stage) => [
+              stage,
+              { $sum: { $cond: [{ $in: [stage, "$history.status"] }, 1, 0] } },
+            ]),
+          ),
+        },
+      },
+      { $project: { _id: 0 } },
+    ]);
+    extra.summary = summary || { applications: 0 };
+  }
+  return { items, total, page, size, today: date, ...extra };
 }
 
 export async function change(user, id, action, input) {
@@ -161,8 +183,24 @@ export async function change(user, id, action, input) {
   if (!next(row.status, student).includes(fields.status))
     conflict("That status change is not available.");
   const previous = row.history.at(-1);
-  if (fields.status === "Interview" && (!fields.date || fields.date < today()))
-    fail(400, "Select an upcoming interview date.");
+  if (fields.status === "Interview") {
+    if (!fields.start) fail(400, "Select an interview time in IST.");
+    if (!fields.date || Date.parse(fields.date + "T" + fields.start + ":00+05:30") <= Date.now())
+      fail(400, "Select a future interview time.");
+    const others = await Application.find({
+      student: row.student,
+      status: "Interview",
+      _id: { $ne: id },
+    })
+      .select("history")
+      .lean();
+    if (
+      others.some(
+        (a) => a.history.at(-1).date === fields.date && a.history.at(-1).start === fields.start,
+      )
+    )
+      conflict("This student already has an interview at that time.");
+  }
   if (
     ["Joined", "Completed"].includes(fields.status) &&
     (!fields.date ||

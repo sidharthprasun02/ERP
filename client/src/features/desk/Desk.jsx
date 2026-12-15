@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { QRCodeSVG } from "qrcode.react";
+import { Identity, Code } from "./Code";
 import { Link } from "react-router-dom";
 import { api, message } from "../../api/http";
 import { useAuth } from "../../hooks/useAuth";
@@ -9,49 +9,8 @@ import { Tools, Records } from "../teaching/Controls";
 import "./desk.css";
 import { download } from "../exams/files";
 import { deskCSV } from "./report";
+import Lectures from "./Lectures";
 
-function Identity({ record }) {
-  return (
-    <div>
-      <h3>{record.name}</h3>
-      <strong>
-        {record.roll} · {record.program}
-      </strong>
-      <p>
-        Batch {record.batch} · Semester {record.semester} · Section {record.section}
-      </p>
-    </div>
-  );
-}
-function Code({ ticket }) {
-  const [left, set] = useState(120);
-  useEffect(() => {
-    const tick = () => set(Math.ceil((Date.parse(ticket.expires) - Date.now()) / 1000));
-    tick();
-    const timer = setInterval(tick, 1000);
-    return () => clearInterval(timer);
-  }, [ticket]);
-  const url = location.origin + "/desk#" + ticket.token;
-  return (
-    <section className="desk-code">
-      {ticket.roll ? <Identity record={ticket} /> : <h3>{ticket.label}</h3>}
-      {left > 0 ? (
-        <>
-          <QRCodeSVG size={216} value={url} marginSize={4} title="Time-limited campus code" />
-          <p>Scan with your phone camera · {left}s remaining</p>
-          <input
-            aria-label="Shareable scan link"
-            readOnly
-            value={url}
-            onFocus={(e) => e.target.select()}
-          />
-        </>
-      ) : (
-        <p role="status">Code expired. Generate a new one.</p>
-      )}
-    </section>
-  );
-}
 const duration = (m) => Math.floor(m / 60) + "h " + (m % 60) + "m";
 export default function Desk() {
   const { can, announce } = useAuth();
@@ -61,7 +20,7 @@ export default function Desk() {
   const [tab, select] = useState(link ? "scan" : student || allow("review") ? "leave" : "load");
   const tabs = {
     ...(student || allow("review") ? { leave: "Leave" } : {}),
-    ...(allow("report") ? { load: "Workload" } : {}),
+    ...(allow("report") ? { load: "Workload", lectures: "Lectures" } : {}),
     ...(allow("issue") ? { courses: "Class QR" } : {}),
     scan: student ? "ID & check-in" : "Verify ID",
   };
@@ -78,7 +37,11 @@ export default function Desk() {
           </button>
         ))}
       </nav>
-      <Panel key={tab} {...{ tab, allow, announce, student, link, setLink }} />
+      {tab === "lectures" ? (
+        <Lectures />
+      ) : (
+        <Panel key={tab} {...{ tab, allow, announce, student, link, setLink }} />
+      )}
     </div>
   );
 }

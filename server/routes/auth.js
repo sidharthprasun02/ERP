@@ -1,7 +1,9 @@
 import { Router } from "express";
+import { inbox } from "./inbox.js";
 import { institution } from "./institution.js";
 import { publicRegistry, registry } from "./registry.js";
 import { desk } from "./desk.js";
+import { lectures } from "./lectures.js";
 import { support } from "./support.js";
 import { identity, preference, provider } from "../services/push.js";
 import { exportLimit } from "../middleware/requests.js";
@@ -63,9 +65,11 @@ export function routes(config) {
     auth.changePassword,
   );
   router.use(signedIn, requireChanged, exportLimit(), track);
+  router.use("/inbox", inbox);
   router.use("/institution", institution);
   router.use("/registry", registry(config));
   router.use("/desk", desk(config));
+  router.use("/lectures", lectures);
   router.use("/support", support);
   router.get("/push", (req, res) => ok(res, { publicKey: identity()?.publicKey || null }));
   const subscription = body({

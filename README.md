@@ -104,7 +104,7 @@ Run `npm run bootstrap -- you@example.edu` once from server in a private local t
 3. Import the repository on Vercel, choose client, Vite, `npm run build`, dist and the Render URL with /api as VITE_API_URL. Update Render CLIENT_ORIGIN to the exact stable Vercel origin and redeploy. Check that /health returns ready and the portal opens after a refresh. See [deployment details](DEPLOYMENT.md).
 4. For updates, check the same Git SHA on both hosts. Render services connected through a public repository URL may need a manual deploy. Check plan eligibility before institutional use. A sleeping service can delay first access. No keep-alive service is required.
 
-Access tokens stay in memory for 15 minutes. Refresh uses a seven-day HTTP-only cookie with Secure and SameSite=None in production. Cross-site cookie blocking may require a new login. For recovery, request a reset in the portal. After identity verification, an operator with database access can run `node seed/reset.js you@example.edu` in server within an hour and privately deliver the 15-minute link. No automated mail service is configured.
+Access tokens stay in memory for 15 minutes. Refresh uses a seven-day HTTP-only cookie with Secure and SameSite=None in production. Cross-site cookie blocking may require a new login. For recovery, request a reset in the portal. After identity verification, an operator with database access can run `node seed/reset.js you@example.edu` in server within an hour and privately deliver the 15-minute link. Set RESEND_API_KEY and MAIL_FROM for automatic recovery emails. Set MAIL_TEST_TO to restrict recovery to one mailbox and disable bulk notifications. Remove it only after verifying the sending domain. For a student who requested recovery within the past hour, a Super Admin can verify their identity and POST email and currentPassword (the admin password) to /api/users/student/recovery. Deliver the returned single-use token privately as a /reset-password#TOKEN link. This action is audited.
 
 ## Permissions
 
@@ -166,4 +166,4 @@ Lists use page, size, q, sort, order and resource-specific filters. Amounts use 
 
 ## Checks and future work
 
-Run `npm run lint` in each application, `npm test` in server and `npm run build` in client with VITE_API_URL set. Tests use a disposable database. Before using real student data, review dependency advisories, institutional privacy requirements, backup and recovery procedures and load limits. Future work includes payment reversals, assignment attachments, email delivery and browser regression tests.
+Run `npm run lint` in each application, `npm test` in server and `npm run build` in client with VITE_API_URL set. Tests use a disposable database. Before using real student data, review dependency advisories, institutional privacy requirements, backup and recovery procedures and load limits. Future work includes payment reversals, assignment attachments and browser regression tests.

@@ -5,7 +5,7 @@ import { inboxItems } from "./inbox.js";
 
 // One generic message per subscriber per batch. Never email student records or notice bodies.
 export async function dispatch(config, send = fetch) {
-  if (!config.RESEND_API_KEY || !config.MAIL_FROM) return;
+  if (config.MAIL_TEST_TO || !config.RESEND_API_KEY || !config.MAIL_FROM) return;
   const cutoff = new Date(Date.now() - 5000);
   const batch = await Subscription.find({
     notices: { $ne: false },
@@ -61,7 +61,8 @@ export async function dispatch(config, send = fetch) {
 }
 export async function dispatchReminders(config, send = fetch, now = new Date()) {
   const local = new Date(+now + 19800000);
-  if (!config.RESEND_API_KEY || !config.MAIL_FROM || local.getUTCHours() < 8) return;
+  if (config.MAIL_TEST_TO || !config.RESEND_API_KEY || !config.MAIL_FROM || local.getUTCHours() < 8)
+    return;
   const day = local.toISOString().slice(0, 10);
   for (let i = 0; i < 10; i++) {
     const digestLease = new Date(+now + 120000);
@@ -114,7 +115,7 @@ export async function dispatchReminders(config, send = fetch, now = new Date()) 
   }
 }
 export function startNotifications(config) {
-  if (!config.RESEND_API_KEY || !config.MAIL_FROM) return;
+  if (config.MAIL_TEST_TO || !config.RESEND_API_KEY || !config.MAIL_FROM) return;
   async function run() {
     try {
       await dispatch(config);

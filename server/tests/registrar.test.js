@@ -53,6 +53,25 @@ afterAll(async () => {
   await db?.stop();
 });
 
+test("only a reauthenticated super admin can issue a requested student link once", async () => {
+  const email = "recover@campus.test";
+  await User.create({
+    name: "Recovery",
+    role: "student",
+    email,
+    passwordHash: await bcrypt.hash(password, 10),
+    resetRequestedAt: new Date(),
+  });
+  const issue = (role, currentPassword = password) =>
+    send("post", "users/student/recovery", role, { email, currentPassword });
+  await issue("admin").expect(403);
+  await issue("super_admin", "wrong").expect(403);
+  const result = await issue("super_admin").expect(200);
+  expect(result.body.data.token).toMatch(/^[a-f0-9]{64}$/);
+  await issue("super_admin").expect(404);
+  await User.deleteOne({ email });
+});
+
 test("office can enroll students and assign courses with department and role boundaries", async () => {
   const a = await add("departments", { name: "Computer Science", code: "CSE" });
   const b = await add("departments", { name: "Mathematics", code: "MAT" });

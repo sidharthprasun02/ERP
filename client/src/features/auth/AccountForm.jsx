@@ -30,7 +30,7 @@ const modes = {
   ],
   "forgot-password": [
     "Recover access",
-    "Request a reset link from your college office.",
+    "Enter your college email to request a reset link.",
     "Request reset",
     z.object({ email }),
   ],

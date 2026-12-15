@@ -149,3 +149,33 @@ test("login attempts are throttled", async () => {
   for (let i = 0; i < 11; i++) status = (await post("/login", {})).status;
   expect(status).toBe(429);
 });
+
+test("recovery sends a private link once and stores only its digest", async () => {
+  const { requestRecovery } = await import("../services/recovery.js");
+  const email = "recovery@example.edu";
+  await User.create({
+    email,
+    name: "Recovery",
+    role: "student",
+    passwordHash: await bcrypt.hash(password, 10),
+  });
+  const settings = {
+    CLIENT_ORIGIN: origin,
+    RESEND_API_KEY: "mock",
+    MAIL_FROM: "office@example.edu",
+  };
+  const messages = [];
+  const send = async (_, options) => {
+    messages.push(JSON.parse(options.body));
+    return { ok: true };
+  };
+  await requestRecovery("unknown@example.edu", settings, send);
+  await requestRecovery(email, settings, send);
+  await requestRecovery(email, settings, send);
+  expect(messages).toHaveLength(1);
+  expect(messages[0].to).toEqual([email]);
+  const token = messages[0].text.split(origin + "/reset-password#")[1].slice(0, 64);
+  expect((await User.findOne({ email }).select("+resetHash")).resetHash).toBe(hash(token));
+  await post("/reset-password", { token, password }).expect(200);
+  await post("/reset-password", { token, password }).expect(400);
+});

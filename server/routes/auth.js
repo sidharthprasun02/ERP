@@ -66,6 +66,14 @@ export function routes(config) {
     auth.changePassword,
   );
   router.use(signedIn, requireChanged, exportLimit(), track);
+  router.post(
+    "/users/student/recovery",
+    authorize("super_admin"),
+    checkPermission("users", "update"),
+    limit(5),
+    body({ email, currentPassword: secret }),
+    auth.studentRecovery,
+  );
   router.get("/auth/sessions", async (req, res) => {
     const filter = {
       user: req.user._id,

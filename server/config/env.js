@@ -3,6 +3,7 @@ import { z } from "zod";
 export function config(env = process.env) {
   const production = env.NODE_ENV === "production";
   const schema = z.object({
+    MAIL_TEST_TO: z.email().optional(),
     RESEND_API_KEY: z.string().trim().optional(),
     MAIL_FROM: z.union([z.email(), z.literal("")]).optional(),
     PORT: z.coerce.number().int().min(1).max(65535).default(4100),

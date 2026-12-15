@@ -1,4 +1,6 @@
 import bcrypt from "bcryptjs";
+import { requestRecovery } from "../services/recovery.js";
+import { mutate } from "../services/registrar.js";
 import { User } from "../models/User.js";
 import { Session } from "../models/Session.js";
 import { randomToken, hash, identity, issue, cookie } from "../services/session.js";
@@ -77,14 +79,39 @@ export function authController(config) {
       );
     },
     async forgot(req, res) {
-      await User.updateOne(
-        { email: req.body.email, active: true },
-        { $set: { resetRequestedAt: new Date() } },
-      );
+      await requestRecovery(req.body.email, config);
       ok(res, {
         message:
-          "If registered, your request is recorded. Contact the college office to verify your identity and get a reset link.",
+          "If registered, check your inbox for a link valid for 15 minutes. If no email arrives, contact the college office to verify your identity.",
       });
+    },
+    async studentRecovery(req, res) {
+      const actor = await User.findOne({
+        _id: req.user.id,
+        active: true,
+        role: "super_admin",
+        credentialVersion: req.user.credentialVersion,
+      }).select("+passwordHash");
+      if (!actor || !(await bcrypt.compare(req.body.currentPassword, actor.passwordHash)))
+        fail(403, "Confirm your current password.");
+      const token = randomToken();
+      const result = await mutate(async () => {
+        const student = await User.findOneAndUpdate(
+          {
+            email: req.body.email,
+            active: true,
+            role: "student",
+            resetRequestedAt: { $gt: new Date(Date.now() - 3600000) },
+          },
+          {
+            $set: { resetHash: hash(token), resetExpires: new Date(Date.now() + 900000) },
+            $unset: { resetRequestedAt: 1 },
+          },
+        );
+        if (!student) fail(404, "No recent student recovery request.");
+        return { id: student.id };
+      });
+      ok(res, { ...result, token });
     },
     async reset(req, res) {
       await change(

@@ -135,7 +135,7 @@ export function family(config) {
       fees: { billed, paid, aid, balance: billed - paid - aid },
     });
   });
-  const configured = !!(config.RESEND_API_KEY && config.MAIL_FROM);
+  const configured = !config.MAIL_TEST_TO && !!(config.RESEND_API_KEY && config.MAIL_FROM);
   router.get("/notifications", checkPermission("notices", "read"), async (req, res) => {
     const sub = await Subscription.findOne({ user: req.user._id });
     ok(res, { configured, enabled: !!sub && sub.notices !== false, digest: !!sub?.digest });

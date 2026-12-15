@@ -1,5 +1,8 @@
-import { createElement, useState } from "react";
+import { createElement, useEffect, useState } from "react";
 import { QrCode } from "lucide-react";
+import { Menu, Search } from "lucide-react";
+import FindPage from "./FindPage";
+import { navigation } from "./navigation";
 import { ScrollText } from "lucide-react";
 import { Landmark } from "lucide-react";
 import { HeartHandshake } from "lucide-react";
@@ -49,23 +52,50 @@ export default function Shell() {
       setBusy(false);
     }
   }
+  const [search, find] = useState(false);
+  const { allowed, grouped, quick } = navigation(links, user.role, can);
+  const current = allowed.find(([url]) => url === pathname)?.[1];
+  useEffect(() => {
+    document.title = (current || "Workspace") + " · Campus OS";
+    window.scrollTo(0, 0);
+    return () => {
+      document.title = "Campus OS · College portal";
+    };
+  }, [pathname, current]);
+  useEffect(() => {
+    function shortcut(event) {
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        event.key.toLowerCase() === "k" &&
+        !document.querySelector("dialog[open]")
+      ) {
+        event.preventDefault();
+        find(true);
+      }
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, []);
   const nav = (
-    <nav aria-label="Workspace">
-      {links
-        .filter((item) => can("read", item[3]))
-        .map(([url, text, Icon]) => (
-          <NavLink
-            key={url}
-            to={url}
-            end
-            onClick={() => drawer(false)}
-            title={text}
-            aria-label={text}
-          >
-            {createElement(Icon, { size: 19, "aria-hidden": true })}
-            <span>{text}</span>
-          </NavLink>
-        ))}
+    <nav aria-label="Workspace" className="workspace-nav">
+      {grouped.map(([group, items]) => (
+        <div key={group}>
+          <h2>{group}</h2>
+          {items.map(([url, text, Icon]) => (
+            <NavLink
+              key={url}
+              to={url}
+              end
+              onClick={() => drawer(false)}
+              title={text}
+              aria-label={text}
+            >
+              {createElement(Icon, { size: 18, "aria-hidden": true })}
+              <span>{text}</span>
+            </NavLink>
+          ))}
+        </div>
+      ))}
       <button
         title="Sign out"
         aria-label="Sign out"
@@ -74,13 +104,16 @@ export default function Shell() {
           confirm(true);
         }}
       >
-        <LogOut size={19} />
+        <LogOut size={18} />
         <span>Sign out</span>
       </button>
     </nav>
   );
   return (
     <div className={"shell " + (collapsed ? "collapsed" : "")}>
+      <a className="skip" href="#workspace-content">
+        Skip to content
+      </a>
       <header className="sticky top-0 z-20 backdrop-blur-xl">
         <div>
           <button
@@ -91,11 +124,20 @@ export default function Shell() {
           >
             <PanelLeft size={21} />
           </button>
-          <button aria-label="Open navigation" className="md:hidden" onClick={() => drawer(true)}>
-            <PanelLeft size={21} />
+          <NavLink to="/" aria-label="Campus OS home">
+            <Brand />
+          </NavLink>
+          <button
+            className="find-trigger"
+            aria-label="Find a page"
+            aria-keyshortcuts="Control+k Meta+k"
+            onClick={() => find(true)}
+          >
+            <Search size={17} />
+            <span>Find a page</span>
+            <kbd>{navigator.platform.includes("Mac") ? "⌘ K" : "Ctrl K"}</kbd>
           </button>
-          <Brand />
-          <span className="ml-auto hidden sm:inline text-sm">{roles[user.role][0]}</span>
+          <span className="role-label hidden md:inline text-sm">{roles[user.role][0]}</span>
           <NavLink className="avatar" aria-label="My account" to="/profile">
             {user.name.slice(0, 1)}
           </NavLink>
@@ -103,15 +145,40 @@ export default function Shell() {
       </header>
       <div className="workspace">
         <aside className="hidden md:block">{nav}</aside>
-        <main key={pathname}>
+        <main id="workspace-content" tabIndex={-1} key={pathname}>
           <Outlet />
         </main>
       </div>
+      <nav className="dock" aria-label="Quick links">
+        {quick.map(([path, label, Icon]) => (
+          <NavLink key={path} to={path} end aria-label={label}>
+            {createElement(Icon, { size: 20 })}
+            <span>
+              {{
+                "/": "Home",
+                "/registry": "Records",
+                "/institution": "Office",
+                "/timetable": "Schedule",
+                "/assignments": "Tasks",
+                "/performance": "Results",
+                "/family": "Family",
+                "/profile": "Profile",
+                "/support": "Support",
+              }[path] || label}
+            </span>
+          </NavLink>
+        ))}
+        <button aria-expanded={mobile} onClick={() => drawer(true)}>
+          <Menu size={20} />
+          Menu
+        </button>
+      </nav>
       {mobile && (
         <Modal title="Navigation" onClose={() => drawer(false)}>
           {nav}
         </Modal>
       )}
+      {search && <FindPage links={allowed} close={() => find(false)} />}
       {leaving && (
         <Modal title="Sign out of Campus OS?" onClose={() => confirm(false)}>
           <div className="flex justify-end items-center gap-6">

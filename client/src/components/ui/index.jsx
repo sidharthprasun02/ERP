@@ -1,9 +1,9 @@
-import { useEffect, useRef } from "react";
-import { LoaderCircle, X, Layers } from "lucide-react";
+import { useEffect, useRef, useId, useState } from "react";
+import { LoaderCircle, X, Landmark, Eye, EyeOff } from "lucide-react";
 export function Brand() {
   return (
     <span className="brand">
-      <Layers aria-hidden size={25} />
+      <Landmark aria-hidden size={32} />
       Campus OS
     </span>
   );
@@ -21,12 +21,43 @@ export function Button({ busy = false, children, className = "", disabled, ...pr
   );
 }
 export function Input({ label, field, error, ...props }) {
+  const [shown, reveal] = useState(false);
+  const uid = useId();
+  const id = props.id || uid;
+  const secret = props.type === "password";
+  const input = (
+    <input
+      {...props}
+      {...field}
+      id={id}
+      type={secret && shown ? "text" : props.type}
+      aria-invalid={!!error}
+      aria-describedby={error ? id + "-error" : undefined}
+    />
+  );
   return (
-    <label className="field">
-      {label}
-      <input {...props} {...field} aria-invalid={!!error} />
-      {error && <span role="alert">{error.message}</span>}
-    </label>
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      {secret ? (
+        <div className="password-wrap">
+          {input}
+          <button
+            type="button"
+            aria-label={(shown ? "Hide " : "Show ") + label.toLowerCase()}
+            onClick={() => reveal(!shown)}
+          >
+            {shown ? <EyeOff size={18} /> : <Eye size={18} />}
+          </button>
+        </div>
+      ) : (
+        input
+      )}
+      {error && (
+        <span id={id + "-error"} role="alert">
+          {error.message}
+        </span>
+      )}
+    </div>
   );
 }
 export function Select({ label, options, field, ...props }) {
@@ -51,7 +82,7 @@ export function Badge({ children }) {
 }
 export function Table({ columns, rows, caption }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto adaptive-records">
       <table>
         <caption>{caption}</caption>
         <thead>

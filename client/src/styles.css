@@ -261,8 +261,8 @@ dialog {
 .collapsed aside span {
   display: none;
 }
-nav a,
-nav button {
+.workspace-nav a,
+.workspace-nav button {
   display: flex;
   align-items: center;
   gap: 13px;
@@ -274,12 +274,12 @@ nav button {
   margin-bottom: 6px;
   white-space: nowrap;
 }
-nav .active,
-nav :is(a, button):hover {
+.workspace-nav .active,
+.workspace-nav :is(a, button):hover {
   background: var(--paper);
   color: var(--link);
 }
-nav button {
+.workspace-nav button {
   margin-top: 30px;
 }
 .badge {

@@ -8,7 +8,7 @@ export default function PublicOffice({ verify }) {
   const { hash } = useLocation();
   const [mode, set] = useState(verify ? "Verify" : "Apply");
   const [result, show] = useState(null),
-    [busy, wait] = useState(false),
+    [busy, wait] = useState(!verify),
     [error, fail] = useState(""),
     [programs, load] = useState([]),
     [attempt, retry] = useState(0);
@@ -63,7 +63,25 @@ export default function PublicOffice({ verify }) {
         </div>
       )}
       <Card>
-        {result?.tracking ? (
+        {apply && !programs.length ? (
+          <section role="status">
+            {busy ? (
+              <p>Checking available programs…</p>
+            ) : (
+              <>
+                <h2>{error ? "Programs unavailable" : "No programs listed"}</h2>
+                <p>
+                  {error
+                    ? "Please try again shortly."
+                    : "No programs are listed yet. Check back later or track an existing application."}
+                </p>
+                <button className="student-link" onClick={() => retry(attempt + 1)}>
+                  Check again
+                </button>
+              </>
+            )}
+          </section>
+        ) : result?.tracking ? (
           <section role="status">
             <h2>Application received</h2>
             <p>
@@ -127,14 +145,6 @@ export default function PublicOffice({ verify }) {
                       The admissions office will receive your details. Leave out identity numbers
                       and payment information.
                     </p>
-                    {!busy && !programs.length && (
-                      <p>
-                        No programs available.{" "}
-                        <button type="button" onClick={() => retry(attempt + 1)}>
-                          Retry
-                        </button>
-                      </p>
-                    )}
                   </>
                 ) : (
                   <label>

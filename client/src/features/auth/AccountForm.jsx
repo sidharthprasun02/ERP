@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { ArrowUpRight, GraduationCap, ScanLine } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -106,52 +107,67 @@ export default function AccountForm({ mode }) {
     />
   );
   return (
-    <main className="center">
-      <Card className="account">
-        <Brand />
-        <h1>{title}</h1>
-        <p>
-          {change && user?.mustChangePassword
-            ? "Replace your temporary password to continue. "
-            : ""}
-          {hint}
-        </p>
-        {notice ? (
-          <p role="status" className="mt-6">
-            {notice}
+    <main className="center account-page">
+      <div className="account-stack">
+        <Card className="account">
+          <Brand />
+          <h1>{title}</h1>
+          <p>
+            {change && user?.mustChangePassword
+              ? "Replace your temporary password to continue. "
+              : ""}
+            {hint}
           </p>
-        ) : (
-          <form onSubmit={handleSubmit(submit)} noValidate>
-            {(login || forgot) && input("email", "College email", "email", "username")}
-            {change && input("currentPassword", "Current password", "password", "current-password")}
-            {!forgot &&
-              input(
-                "password",
-                login ? "Password" : "New password",
-                "password",
-                login ? "current-password" : "new-password",
-              )}
-            {!login && !forgot && input("confirm", "Confirm password", "password", "new-password")}
-            {errors.root && <p role="alert">{errors.root.message}</p>}
-            <Button busy={isSubmitting}>{waking ? "Waking up server..." : cta}</Button>
-          </form>
-        )}
-        <footer>
-          {login ? (
-            <div className="flex flex-wrap gap-4 justify-center">
-              <Link to="/forgot-password">Forgot password?</Link>
-              <Link to="/admissions">Admissions</Link>
-              <Link to="/verify">Verify document</Link>
-            </div>
-          ) : change && user?.mustChangePassword ? (
-            <button onClick={() => signOut().catch((e) => announce(message(e)))}>Sign out</button>
+          {notice ? (
+            <p role="status" className="mt-6">
+              {notice}
+            </p>
           ) : (
-            <Link to={change ? "/profile" : "/login"}>
-              {change ? "Back to profile" : "Back to sign in"}
-            </Link>
+            <form onSubmit={handleSubmit(submit)} noValidate>
+              {(login || forgot) && input("email", "College email", "email", "username")}
+              {change &&
+                input("currentPassword", "Current password", "password", "current-password")}
+              {!forgot &&
+                input(
+                  "password",
+                  login ? "Password" : "New password",
+                  "password",
+                  login ? "current-password" : "new-password",
+                )}
+              {!login &&
+                !forgot &&
+                input("confirm", "Confirm password", "password", "new-password")}
+              {errors.root && <p role="alert">{errors.root.message}</p>}
+              <Button busy={isSubmitting}>{waking ? "Waking up server..." : cta}</Button>
+            </form>
           )}
-        </footer>
-      </Card>
+          <footer>
+            {login ? (
+              <Link to="/forgot-password">Forgot password?</Link>
+            ) : change && user?.mustChangePassword ? (
+              <button onClick={() => signOut().catch((e) => announce(message(e)))}>Sign out</button>
+            ) : (
+              <Link to={change ? "/profile" : "/login"}>
+                {change ? "Back to profile" : "Back to sign in"}
+              </Link>
+            )}
+          </footer>
+        </Card>
+        {login && (
+          <div className="guest-links">
+            <Link to="/admissions">
+              <GraduationCap size={18} />
+              Admissions
+              <ArrowUpRight size={14} />
+            </Link>
+            <Link to="/verify">
+              <ScanLine size={18} />
+              Verify document
+              <ArrowUpRight size={14} />
+            </Link>
+          </div>
+        )}
+      </div>
     </main>
   );
 }

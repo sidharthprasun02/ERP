@@ -22,6 +22,7 @@ import Directory from "./features/registrar/Directory";
 import { registry } from "./features/registrar/resources";
 import { Dashboard, Profile, Access, SettingsPage, DocumentsPage } from "./pages/Workspace";
 import "./styles.css";
+import "./interface.css";
 import Operations from "./features/operations/Operations";
 import { opsMenu } from "./features/operations/menu";
 import Administration from "./features/academics/Administration";

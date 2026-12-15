@@ -4,6 +4,7 @@ import { teachingMenu, hints } from "../features/teaching/data";
 import { Link } from "react-router-dom";
 import { Navigate } from "react-router-dom";
 import { ArrowUpRight, ShieldCheck, UserRound, Settings } from "lucide-react";
+import { QrCode, HeartHandshake, ScrollText, Landmark } from "lucide-react";
 import { Card, Badge, EmptyState, Skeleton, Table } from "../components/ui";
 import Mobile from "./Mobile";
 import { useAuth } from "../hooks/useAuth";
@@ -68,6 +69,21 @@ export function Dashboard() {
           <Badge>{role}</Badge>
           <h1>{heading}</h1>
           <p>Welcome, {user.name}.</p>
+          <div className="home-shortcuts">
+            {[
+              ["desk", "Academic desk", QrCode],
+              ["support", "Student support", HeartHandshake],
+              ["registry", "College records", ScrollText],
+              ["institution", "Institution", Landmark],
+            ]
+              .filter(([key]) => can("read", key))
+              .map(([key, title, icon]) => (
+                <Link key={key} to={"/" + key}>
+                  {createElement(icon, { size: 17 })}
+                  {title}
+                </Link>
+              ))}
+          </div>
           <Suspense fallback={<p>Loading charts…</p>}>
             <Insights {...data} />
           </Suspense>

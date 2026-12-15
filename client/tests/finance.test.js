@@ -1,6 +1,27 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { balance, reportCSV } from "../src/features/operations/finance.js";
+import { balance, reportCSV, receiptBalance } from "../src/features/operations/finance.js";
+test("only approved reversals reduce their original receipt", () => {
+  const r = { payment: "p", amount: 125, status: "Approved" };
+  assert.equal(
+    receiptBalance(
+      { reversals: [r, { ...r, status: "Pending" }, { ...r, payment: "q" }] },
+      { _id: "p", amount: 300 },
+    ),
+    175,
+  );
+  assert.ok(
+    reportCSV(
+      [{ _id: "2026-12", count: 2, gross: 100, reversed: 250, collected: -150 }],
+      "receipts",
+    ).endsWith("1.00,2.50,-1.50"),
+  );
+  assert.ok(
+    reportCSV([{ _id: "91+ days", count: 1, outstanding: 15001 }], "aging").endsWith(
+      "91+ days,1,150.01",
+    ),
+  );
+});
 test("partial payments and aid reduce balances independently", () => {
   assert.equal(balance({ amount: 19999, paid: 99 }), 19900);
   assert.equal(balance({ amount: 19999, paid: 99, aid: 19900 }), 0);

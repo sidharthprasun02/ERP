@@ -5,6 +5,8 @@ import {
   reviewCredit,
   recordPayment,
   financialReport,
+  requestReversal,
+  decideReversal,
 } from "../services/finance.js";
 import { z } from "zod";
 import { roles } from "../config/permissions.js";
@@ -150,10 +152,26 @@ write(
     return invoice.save();
   },
 );
+const explanation = z.string().trim().min(5).max(240);
+write(
+  "post",
+  "/fees/:id/reversals",
+  "reverse",
+  { payment: id, amount, reason: explanation },
+  requestReversal,
+);
+write(
+  "post",
+  "/fees/:id/reversal-review",
+  "authorizeReversal",
+  { reversal: id, approve: z.boolean(), decision: explanation },
+  decideReversal,
+);
 write("delete", "/fees/:id", "delete", {}, async (user, data, key) => {
   const row = await Invoice.findOneAndDelete({
     _id: key,
     paid: 0,
+    "payments.0": { $exists: false },
     "requests.0": { $exists: false },
   });
   if (!row) fail(409, "Only invoices without payments or applications can be removed.");

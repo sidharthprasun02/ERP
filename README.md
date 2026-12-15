@@ -1,5 +1,11 @@
 # Campus OS
 
+[Phase 29 session security and backup verification](PHASE-29.md)
+
+[Phase 28 fee corrections and reconciliation](PHASE-28.md)
+
+[Phase 27 hostel and transport](PHASE-27.md)
+
 [Phase 26 library reservations and circulation](PHASE-26.md)
 
 [Phase 25 faculty cover and lecture register](PHASE-25.md)

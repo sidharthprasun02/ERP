@@ -8,6 +8,8 @@ import { api, message } from "../../api/http";
 import "./campus.css";
 import { Pass } from "../registry/Document";
 import Library from "./Library";
+import { occupancy, parseStops } from "./occupancy";
+import { download } from "../exams/files";
 import { useSearchParams } from "react-router-dom";
 
 const services = {
@@ -58,6 +60,10 @@ function Editor({ kind, dialog, close, done, today }) {
   async function save(event) {
     event.preventDefault();
     const values = Object.fromEntries(new FormData(event.currentTarget));
+    if (values.stops !== undefined) values.stops = parseStops(values.stops);
+    if (action === "transfer") values.previous = row.previous;
+    if (values.unit) values.unit = Number(values.unit);
+    else delete values.unit;
     if (values.capacity) values.capacity = Number(values.capacity);
     if (values.dailyFine !== undefined) values.dailyFine = Number(values.dailyFine);
     if (action === "create") values.kind = kind;
@@ -111,6 +117,20 @@ function Editor({ kind, dialog, close, done, today }) {
               />
             </label>
             {field("capacity", service.capacity, { type: "number", min: 1, max: 1000 })}
+            {kind === "Transport" && (
+              <label className="field">
+                Pickup schedule · IST (optional)
+                <textarea
+                  name="stops"
+                  rows={4}
+                  placeholder={"07:45 Central Station\n08:15 Gate 2"}
+                  defaultValue={row?.stops?.join("\n") || ""}
+                />
+                <small>
+                  One stop per line, in time order. Use 24-hour times and up to 50 stops.
+                </small>
+              </label>
+            )}
             {kind === "Library" &&
               field("dailyFine", "Overdue estimate · ₹ per day", {
                 type: "number",
@@ -121,13 +141,50 @@ function Editor({ kind, dialog, close, done, today }) {
           </>
         )}
         {action === "assign" && field("email", "Student email", { type: "email", maxLength: 254 })}
+        {["request", "assign", "transfer"].includes(action) && row?.stops?.length > 0 && (
+          <label className="field">
+            Pickup stop · IST
+            <select name="pickup" required defaultValue="">
+              <option value="">Select a stop</option>
+              {row.stops.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        {action === "transfer" && (
+          <p>
+            Your current {service.unit.toLowerCase()} stays assigned until the office approves the
+            transfer. You can cancel while it is pending.
+          </p>
+        )}
+        {action === "approve" && row.fromCode && (
+          <p>
+            Approval releases the current {service.unit.toLowerCase()} at {row.fromCode} and
+            deactivates the previous pass.
+          </p>
+        )}
+        {action === "approve" && row.pickup && <p>Pickup · {row.pickup} IST</p>}
         {["assign", "approve", "renew"].includes(action) && (
           <>
             {action === "renew" && <p>Current end date · {row.due}</p>}
             {field("due", service.end, { type: "date", defaultValue: "", min: today })}
-            {action !== "renew" && (
-              <p>The system assigns the first available {service.unit.toLowerCase()}.</p>
-            )}
+            {action !== "renew" &&
+              (kind === "Library" ? (
+                <p>The system assigns the first available copy.</p>
+              ) : (
+                <label className="field">
+                  {service.unit}
+                  <select name="unit">
+                    <option value="">First available</option>
+                    {row.availableUnits.map((n) => (
+                      <option value={n} key={n}>
+                        {service.unit} {n}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
           </>
         )}
         {action === "decline" && field("decision", "Reason shown to student", { maxLength: 240 })}
@@ -161,7 +218,23 @@ function Editor({ kind, dialog, close, done, today }) {
   );
 }
 function Panel({ kind, view, switchView }) {
-  const { can } = useAuth();
+  const { can, announce } = useAuth();
+  const [exporting, wait] = useState(false),
+    [error, fail] = useState("");
+  async function exportReport() {
+    wait(true);
+    fail("");
+    try {
+      const response = await api.get("/campus", { params: { ...list.params, report: "all" } });
+      const report = response.data.data;
+      download(occupancy(report), kind + "-occupancy-" + report.day + ".csv");
+      announce("Occupancy report downloaded");
+    } catch (e) {
+      fail(message(e));
+    } finally {
+      wait(false);
+    }
+  }
   const staff = can("manage", "campus"),
     inventory = view === "catalog",
     service = services[kind];
@@ -183,6 +256,14 @@ function Panel({ kind, view, switchView }) {
       <p>
         {r.code} · {r.details}
       </p>
+      {r.stops?.length > 0 && (
+        <details>
+          <summary className="cursor-pointer">Pickup times · IST</summary>
+          {r.stops.map((s) => (
+            <p key={s}>{s}</p>
+          ))}
+        </details>
+      )}
     </div>
   );
   const columns = inventory
@@ -228,8 +309,14 @@ function Panel({ kind, view, switchView }) {
               </button>
             ) : kind === "Library" ? (
               act(r, "request", r.free > r.waiting ? "Reserve book" : "Join waitlist")
+            ) : r.pending ? (
+              <button className="student-link" onClick={switchView}>
+                View pending request
+              </button>
             ) : r.used === r.capacity ? (
               "Full"
+            ) : r.previous ? (
+              act(r, "transfer", kind === "Hostel" ? "Request room change" : "Request route change")
             ) : (
               act(r, "request", "Request " + service.item)
             )}
@@ -257,6 +344,8 @@ function Panel({ kind, view, switchView }) {
               </p>
             )}
             {r.decision && <p>{r.decision}</p>}
+            {r.fromCode && <p>Transfer from {r.fromCode}</p>}
+            {r.pickup && <p>Pickup · {r.pickup} IST</p>}
             {r.position && (
               <p>
                 {r.ready ? "Ready for issue" : "Waiting"} · #{r.position}
@@ -292,8 +381,11 @@ function Panel({ kind, view, switchView }) {
             {r.status === "Pending" &&
               (staff ? (
                 <>
-                  {(kind !== "Library" || r.ready) &&
-                    act(r, "approve", kind === "Library" ? "Issue reserved copy" : "Approve")}
+                  {(kind === "Library" ? r.ready : r.availableUnits?.length > 0) ? (
+                    act(r, "approve", kind === "Library" ? "Issue reserved copy" : "Approve")
+                  ) : (
+                    <small>{kind === "Library" ? "Awaiting copy" : "Full"}</small>
+                  )}
                   {act(r, "decline", "Decline")}
                 </>
               ) : (
@@ -326,12 +418,18 @@ function Panel({ kind, view, switchView }) {
           ))}
         </div>
         {kind === "Library" && <Library staff={staff} />}
+        {staff && inventory && kind !== "Library" && (
+          <Button busy={exporting} disabled={!list.data?.total} onClick={exportReport}>
+            Occupancy CSV
+          </Button>
+        )}
         {staff && inventory && (
           <Button onClick={() => open({ action: "create", title: "Add " + service.item })}>
             <Plus size={16} /> Add {service.item}
           </Button>
         )}
       </div>
+      {error && <p role="alert">{error}</p>}
       <Card>
         <Tools
           list={list}
@@ -348,7 +446,15 @@ function Panel({ kind, view, switchView }) {
                   ...(kind === "Library" ? ["On shelf", "All loaned"] : ["Available", "Full"]),
                   ...(staff ? ["Archived"] : []),
                 ]
-              : ["Pending", "Active", "Overdue", "Closed", "Declined", "Cancelled"]
+              : [
+                  "Pending",
+                  ...(kind === "Library" ? [] : ["Transfers"]),
+                  "Active",
+                  "Overdue",
+                  "Closed",
+                  "Declined",
+                  "Cancelled",
+                ]
           }
           sorts={
             inventory
@@ -373,7 +479,7 @@ function Panel({ kind, view, switchView }) {
           close={() => open(null)}
           done={() => {
             open(null);
-            if (dialog.action === "request" || dialog.action === "assign") switchView();
+            if (["request", "assign", "transfer"].includes(dialog.action)) switchView();
             else list.reload();
           }}
         />
@@ -383,8 +489,12 @@ function Panel({ kind, view, switchView }) {
 }
 export default function Campus() {
   const [params] = useSearchParams();
-  const [kind, setKind] = useState("Library"),
-    [view, setView] = useState(params.get("view") === "loans" ? "activity" : "catalog");
+  const [kind, setKind] = useState(
+      ["Hostel", "Transport"].includes(params.get("kind")) ? params.get("kind") : "Library",
+    ),
+    [view, setView] = useState(
+      ["activity", "loans"].includes(params.get("view")) ? "activity" : "catalog",
+    );
   const { can } = useAuth();
   return (
     <section className="directory teaching campus">

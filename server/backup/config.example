@@ -2,6 +2,7 @@
 BACKUP_URI=
 BACKUP_DB=
 BACKUP_DIR=
+BACKUP_MAX_HOURS=36
 BACKUP_KEY=
 # Use a separate environment for isolated recovery.
 RESTORE_URI=

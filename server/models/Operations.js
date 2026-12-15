@@ -81,6 +81,19 @@ export const Invoice = model(
         date: { type: Date, default: Date.now },
       },
     ],
+    reversals: [
+      {
+        payment: { type: Schema.Types.ObjectId, required: true },
+        amount: money,
+        reason: line(240),
+        requestedBy: ref("User"),
+        requestedAt: { type: Date, default: Date.now },
+        status: { type: String, enum: ["Pending", "Approved", "Rejected"], default: "Pending" },
+        reviewedBy: ref("User", false),
+        reviewedAt: Date,
+        decision: { type: String, maxlength: 240 },
+      },
+    ],
   },
   { student: 1, title: 1 },
 );

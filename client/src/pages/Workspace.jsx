@@ -7,6 +7,7 @@ import { ArrowUpRight, ShieldCheck, UserRound, Settings } from "lucide-react";
 import { QrCode, HeartHandshake, ScrollText, Landmark } from "lucide-react";
 import { Card, Badge, EmptyState, Skeleton, Table } from "../components/ui";
 import Mobile from "./Mobile";
+import SessionSecurity from "../features/auth/SessionSecurity";
 import { useAuth } from "../hooks/useAuth";
 import { roles, label } from "../utils/roles";
 import { api, message } from "../api/http";
@@ -142,6 +143,7 @@ export function Dashboard() {
             </dl>
             <Link to="/change-password">Change password</Link>
           </Card>
+          <SessionSecurity />
           <Mobile />
         </>
       )}

@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID, createCipheriv, createDecipheriv } from "node:crypto";
 import { createWriteStream } from "node:fs";
-import { mkdir, readFile, stat, appendFile, rename, unlink } from "node:fs/promises";
+import { mkdir, readFile, stat, appendFile, rename, unlink, readdir } from "node:fs/promises";
 import { join, isAbsolute } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
@@ -168,6 +168,41 @@ async function validate(frames) {
 export async function inspectBackup(file, key) {
   return validate(await load(file, key));
 }
+export async function checkLatest(folder, key, maxHours = 36, now = Date.now()) {
+  check(
+    isAbsolute(folder) && Number.isInteger(maxHours) && maxHours >= 1 && maxHours <= 8760,
+    "Invalid backup check configuration.",
+  );
+  const names = (await readdir(folder, { withFileTypes: true }))
+    .filter(
+      (e) =>
+        e.isFile() &&
+        /^campus-\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d\.\d{3}Z-[a-f0-9-]{36}\.campusbak$/.test(e.name),
+    )
+    .map((e) => e.name)
+    .sort();
+  check(names.length, "No complete backup found.");
+  const result = await inspectBackup(join(folder, names.at(-1)), key);
+  const age = now - result.created.getTime();
+  check(age >= -300000 && age <= maxHours * 3600000, "Backup outside freshness window.");
+  return { ...result, ageMinutes: Math.max(0, Math.floor(age / 60000)) };
+}
+
+// Read back each batch with BSON types preserved. Compare by ID, independent of cursor order.
+export async function verifyBatch(collection, records) {
+  const expected = new Map(
+    records.map((r) => [BSON.serialize({ _id: r._id }).toString("hex"), BSON.serialize(r)]),
+  );
+  for await (const r of collection.find(
+    { _id: { $in: records.map((r) => r._id) } },
+    { promoteValues: false },
+  )) {
+    const id = BSON.serialize({ _id: r._id }).toString("hex");
+    check(expected.get(id)?.equals(BSON.serialize(r)), "Restored content mismatch.");
+    expected.delete(id);
+  }
+  check(!expected.size, "Missing restored records.");
+}
 
 export async function restoreBackup(db, file, key) {
   check(/^erp_restore_[a-z0-9_]{1,45}$/.test(db.databaseName), "Use a new erp_restore_ database.");
@@ -180,7 +215,11 @@ export async function restoreBackup(db, file, key) {
   let name,
     batch = [];
   async function flush() {
-    if (batch.length) await db.collection(name).insertMany(batch, { ordered: true });
+    if (batch.length) {
+      const collection = db.collection(name);
+      await collection.insertMany(batch, { ordered: true });
+      await verifyBatch(collection, batch);
+    }
     batch = [];
   }
   for await (const item of frames()) {

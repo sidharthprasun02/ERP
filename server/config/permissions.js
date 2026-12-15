@@ -1,6 +1,6 @@
 const read = ["read"];
 const manage = ["read", "create", "update", "delete"];
-const finance = [...manage, "review", "report"];
+const finance = [...manage, "review", "report", "reverse"];
 const teach = ["read", "create", "update"];
 const base = {
   profile: ["read", "update"],
@@ -31,7 +31,7 @@ const office = {
   programs: manage,
   courses: manage,
   enrollments: manage,
-  fees: finance,
+  fees: [...finance, "authorizeReversal"],
   notices: manage,
   audit: read,
 };

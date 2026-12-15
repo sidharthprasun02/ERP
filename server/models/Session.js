@@ -8,4 +8,5 @@ const schema = new mongoose.Schema(
   },
   { timestamps: true },
 );
+schema.index({ user: 1, version: 1, expiresAt: 1 });
 export const Session = mongoose.model("Session", schema, "erp_sessions");

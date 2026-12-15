@@ -8,7 +8,8 @@ import { date, money, options, opsMenu } from "./menu";
 import Form from "./Forms";
 import Alerts from "../family/Alerts";
 import { Applications, Reports, DemoCheckout } from "./FinancePanel";
-import { balance } from "./finance";
+import { balance, receiptBalance } from "./finance";
+import Reversals from "./Reversals";
 import "./operations.css";
 
 function Receipts({ row }) {
@@ -34,6 +35,16 @@ function Receipts({ row }) {
             Receipt {p.reference} · {date(p.date)}
           </p>
           <small>{p._id}</small>
+          {row.reversals
+            ?.filter((x) => x.payment === p._id && x.status === "Approved")
+            .map((x) => (
+              <p key={x.reviewedAt}>
+                Reversed {money(x.amount)} · {date(x.reviewedAt)}
+              </p>
+            ))}
+          {receiptBalance(row, p) !== p.amount && (
+            <strong>Net receipt {money(receiptBalance(row, p))}</strong>
+          )}
         </article>
       ))}
       {!row.payments.length && <p>No payments recorded.</p>}
@@ -210,6 +221,16 @@ export default function Operations({ kind, task, onBack, refresh }) {
       Actions: (r) => (
         <div className="op-actions">
           {action("Receipts", "receipt", null, r)}
+          {can("reverse", "fees") &&
+            r.payments.length > 0 &&
+            action(
+              r.reversals?.some((x) => x.status === "Pending")
+                ? "Reversals · pending"
+                : "Reversals",
+              "reversals",
+              null,
+              r,
+            )}
           {student &&
             list.data?.demoCheckout &&
             balance(r) > 0 &&
@@ -225,7 +246,7 @@ export default function Operations({ kind, task, onBack, refresh }) {
           {can("update", "fees") &&
             balance(r) > 0 &&
             action("Record payment", "payments", "/fees/" + r._id + "/payments", r)}
-          {!r.paid && !r.requests?.length && remove(r)}
+          {!r.payments.length && !r.requests?.length && remove(r)}
         </div>
       ),
     },
@@ -282,7 +303,11 @@ export default function Operations({ kind, task, onBack, refresh }) {
         {!(task && student) && (
           <Tools
             list={list}
-            filters={config.filters}
+            filters={
+              kind === "fees" && can("reverse", "fees")
+                ? [...config.filters, "Reversals"]
+                : config.filters
+            }
             sorts={{ createdAt: "Created", ...config.sorts }}
           />
         )}
@@ -305,6 +330,14 @@ export default function Operations({ kind, task, onBack, refresh }) {
             />
           ) : editor.mode === "applications" ? (
             <Applications
+              row={editor.row}
+              done={() => {
+                set(null);
+                list.reload();
+              }}
+            />
+          ) : editor.mode === "reversals" ? (
+            <Reversals
               row={editor.row}
               done={() => {
                 set(null);

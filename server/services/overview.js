@@ -1,3 +1,4 @@
+import { collections } from "./finance.js";
 import { can } from "../config/permissions.js";
 import { studentDay } from "./student.js";
 import { Allocation } from "../models/Campus.js";
@@ -88,7 +89,7 @@ export async function overview(user) {
         score: { $exists: false },
       });
     }
-    const trend = await Attendance.aggregate([
+    const trendQuery = Attendance.aggregate([
       { $match: { ...records, status: { $in: ["Present", "Absent"] } } },
       {
         $group: {
@@ -99,12 +100,7 @@ export async function overview(user) {
       { $sort: { _id: -1 } },
       { $limit: 10 },
     ]);
-    charts.push({
-      title: "Attendance · last ten class dates",
-      unit: "%",
-      points: trend.reverse().map((r) => ({ name: r._id.slice(5), value: Math.round(r.value) })),
-    });
-    const [results] = await Mark.aggregate([
+    const marksQuery = Mark.aggregate([
       {
         $match: {
           ...records,
@@ -128,11 +124,17 @@ export async function overview(user) {
         },
       },
     ]);
+    const [trend, [results]] = await Promise.all([trendQuery, marksQuery]);
+    charts.push({
+      title: "Attendance · last ten class dates",
+      unit: "%",
+      points: trend.reverse().map((r) => ({ name: r._id.slice(5), value: Math.round(r.value) })),
+    });
     metrics["Pass rate"] = results ? Math.round(results.pass) + "%" : "—";
   }
   if (allowed("fees")) {
     const match = feeScope(user);
-    const [sum] = await Invoice.aggregate([
+    const totals = Invoice.aggregate([
       { $match: match },
       {
         $group: {
@@ -143,20 +145,7 @@ export async function overview(user) {
         },
       },
     ]);
-    const months = await Invoice.aggregate([
-      { $match: match },
-      { $unwind: "$payments" },
-      {
-        $group: {
-          _id: {
-            $dateToString: { date: "$payments.date", format: "%Y-%m", timezone: "Asia/Kolkata" },
-          },
-          value: { $sum: "$payments.amount" },
-        },
-      },
-      { $sort: { _id: -1 } },
-      { $limit: 6 },
-    ]);
+    const [[sum], months] = await Promise.all([totals, collections(match, 6)]);
     const format = (n) => "₹" + (n / 100).toLocaleString("en-IN");
     metrics["Outstanding"] = format(sum ? sum.total - sum.paid - sum.aid : 0);
     metrics["Scholarships"] = format(sum?.aid || 0);
@@ -164,7 +153,7 @@ export async function overview(user) {
     charts.push({
       title: student ? "Payments by month" : "Fee collection by month",
       unit: "₹",
-      points: months.reverse().map((r) => ({ name: r._id, value: r.value / 100 })),
+      points: months.reverse().map((r) => ({ name: r._id, value: r.collected / 100 })),
     });
   }
   metrics.Notices = await Notice.countDocuments(await noticesFor(user));

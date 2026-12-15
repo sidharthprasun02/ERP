@@ -230,13 +230,14 @@ export function Reports() {
                 }}
               >
                 <option value="invoices">Invoices by due month</option>
-                <option value="receipts">Collections by posting month</option>
+                <option value="receipts">Net collections by posting month</option>
+                <option value="aging">Outstanding by age</option>
               </select>
             </label>
             <label className="field">
-              Month
+              {mode === "aging" ? "Days overdue" : "Month"}
               <select value={month} onChange={(e) => filter(e.target.value)}>
-                <option value="">All months</option>
+                <option value="">{mode === "aging" ? "All balances" : "All months"}</option>
                 {rows.map((r) => (
                   <option key={r._id}>{r._id}</option>
                 ))}
@@ -245,15 +246,28 @@ export function Reports() {
             {shown.length ? (
               <>
                 <strong>
-                  {shown.reduce((sum, r) => sum + r.count, 0)} {mode}
+                  {shown.reduce((sum, r) => sum + r.count, 0)}{" "}
+                  {mode === "receipts" ? "postings" : "invoices"}
                 </strong>
+                {mode === "aging" &&
+                  !month &&
+                  shown.map((r) => (
+                    <div key={r._id} className="flex justify-between">
+                      <span>
+                        {r._id} ({r.count})
+                      </span>
+                      <strong>{money(r.outstanding)}</strong>
+                    </div>
+                  ))}
                 {fields[mode].map((key) => (
                   <div className="flex justify-between" key={key}>
-                    <span className="capitalize">{key}</span>
+                    <span className="capitalize">
+                      {key === "collected" ? "Net collected" : key}
+                    </span>
                     <strong>{money(shown.reduce((sum, r) => sum + r[key], 0))}</strong>
                   </div>
                 ))}
-                <Button onClick={save}>Download monthly CSV</Button>
+                <Button onClick={save}>Download CSV</Button>
               </>
             ) : (
               <p>No records found.</p>

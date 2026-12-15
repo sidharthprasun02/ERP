@@ -112,18 +112,23 @@ export async function catalog(user, q) {
     if (filter === "Available" || filter === "On shelf")
       where.$expr = { $lt: ["$used", "$capacity"] };
     if (filter === "Full" || filter === "All loaned") where.$expr = { $eq: ["$used", "$capacity"] };
-    if (q.q) where.$or = search;
+    if (q.q) where.$or = [...search, { stops: pattern }];
   } else {
     if (student) where.student = user._id;
     if (filter === "Overdue") {
       where.status = "Active";
       where.due = { $lt: today() };
+    } else if (filter === "Transfers") {
+      where.status = "Pending";
+      where.previous = { $exists: true };
     } else if (filter) where.status = filter;
     if (q.q) {
       where.$or = [
         { "snapshot.code": pattern },
         { "snapshot.name": pattern },
         { "snapshot.details": pattern },
+        { pickup: pattern },
+        { fromCode: pattern },
       ];
       if (!student)
         where.$or.push({
@@ -136,6 +141,30 @@ export async function catalog(user, q) {
         });
     }
   }
+  if (q.report) {
+    const facilities = await Facility.find(where)
+      .sort({ [sort]: order === "desc" ? -1 : 1, _id: 1 })
+      .select("name code capacity used archived")
+      .lean();
+    const pending = await Allocation.aggregate([
+      { $match: { kind, status: "Pending" } },
+      {
+        $group: {
+          _id: "$facility",
+          pending: { $sum: 1 },
+          transfers: { $sum: { $cond: ["$previous", 1, 0] } },
+        },
+      },
+    ]);
+    const counts = new Map(pending.map((x) => [String(x._id), x]));
+    return {
+      day: today(),
+      items: facilities.map((f) => {
+        const queues = counts.get(String(f._id));
+        return { ...f, pending: queues?.pending || 0, transfers: queues?.transfers || 0 };
+      }),
+    };
+  }
   const cursor = Model.find(where)
     .sort({ [sort]: order === "desc" ? -1 : 1, _id: 1 })
     .skip((page - 1) * size)
@@ -144,6 +173,28 @@ export async function catalog(user, q) {
     if (!student) cursor.populate("student", "name email");
   }
   const [items, total] = await Promise.all([cursor.lean(), Model.countDocuments(where)]);
+  if (!student && kind !== "Library") {
+    const ids = items.map((r) => (inventory ? r._id : r.facility));
+    const facilities = inventory
+      ? items
+      : await Facility.find({ _id: { $in: ids } })
+          .select("capacity")
+          .lean();
+    const used = await Allocation.find({ facility: { $in: ids }, status: "Active" })
+      .select("facility unit")
+      .lean();
+    const availability = new Map(
+      facilities.map((f) => [
+        String(f._id),
+        new Set(Array.from({ length: f.capacity }, (_, i) => i + 1)),
+      ]),
+    );
+    for (const allocation of used)
+      availability.get(String(allocation.facility))?.delete(allocation.unit);
+    for (const r of items)
+      if (inventory || r.status === "Pending")
+        r.availableUnits = [...(availability.get(String(inventory ? r._id : r.facility)) || [])];
+  }
   if (kind === "Library") await libraryRows(items, inventory);
   if (!inventory)
     for (const row of items) {
@@ -156,19 +207,34 @@ export async function catalog(user, q) {
       .lean();
     for (const item of items)
       item.mine = mine.find((r) => String(r.facility) === String(item._id))?.status;
+    if (kind !== "Library") {
+      const current = mine.find((r) => r.status === "Active");
+      for (const item of items) {
+        item.pending = mine.some((r) => r.status === "Pending");
+        if (current && !item.mine) item.previous = current._id;
+      }
+    }
   }
   return { items, total, page, size, today: today() };
 }
 
 export async function manage(actor, action, id, input) {
   const { version, ...fields } = input;
+  function validateStops(kind) {
+    if (!fields.stops) return;
+    if (kind !== "Transport") fail(400, "Only transport routes have pickup stops.");
+    if (fields.stops.some((s, i) => i && s.slice(0, 5) <= fields.stops[i - 1].slice(0, 5)))
+      fail(400, "List pickup times in increasing order.");
+  }
   if (action === "create") {
+    validateStops(fields.kind);
     if (fields.kind !== "Library" && fields.dailyFine !== undefined)
       fail(400, "Fine rates apply only to books.");
     return Facility.create(fields);
   }
   if (["edit", "archive"].includes(action)) {
     const item = await load(Facility, id, version);
+    validateStops(item.kind);
     if (item.kind !== "Library" && fields.dailyFine !== undefined)
       fail(400, "Fine rates apply only to books.");
     if (item.used || (await Allocation.exists({ facility: id, status: "Pending" })))
@@ -178,7 +244,7 @@ export async function manage(actor, action, id, input) {
     return item.save();
   }
   let item, entry;
-  if (["request", "assign"].includes(action)) {
+  if (["request", "assign", "transfer"].includes(action)) {
     item = await load(Facility, id, version);
     if (
       item.archived ||
@@ -186,11 +252,27 @@ export async function manage(actor, action, id, input) {
     )
       conflict("No units available.");
     const student =
-      action === "request"
+      action !== "assign"
         ? actor
         : await User.findOne({ email: input.email, role: "student", active: true });
     if (!student) fail(400, "Choose an active student account.");
     const existing = { kind: item.kind, student: student._id, status: open };
+    if (item.stops?.length ? !item.stops.includes(input.pickup) : input.pickup !== undefined)
+      fail(400, "Select a valid pickup stop for this route.");
+    let previous;
+    if (action === "transfer") {
+      if (item.kind === "Library") fail(400, "Books cannot be transferred.");
+      previous = await Allocation.findOne({
+        _id: input.previous,
+        student: actor._id,
+        kind: item.kind,
+        status: "Active",
+      });
+      if (!previous) fail(404, "Current allocation unavailable.");
+      if (previous.facility.equals(item._id) || previous.due < today())
+        conflict("Choose a different destination with a valid current allocation.");
+      existing.status = "Pending";
+    }
     if (item.kind === "Library") existing.facility = id;
     if (await Allocation.exists(existing))
       conflict("An open request or allocation already exists for this student.");
@@ -198,9 +280,12 @@ export async function manage(actor, action, id, input) {
       facility: id,
       kind: item.kind,
       student: student._id,
+      pickup: input.pickup,
+      previous: previous?._id,
+      fromCode: previous?.snapshot.code,
       snapshot: { name: item.name, code: item.code, details: item.details },
     });
-    if (action === "request") return entry.save();
+    if (action !== "assign") return entry.save();
   } else {
     entry = await load(Allocation, id, version, action === "cancel" ? { student: actor._id } : {});
     item = await Facility.findById(entry.facility);
@@ -215,6 +300,11 @@ export async function manage(actor, action, id, input) {
       return entry.save();
     }
     if (action === "close") {
+      if (
+        item.kind !== "Library" &&
+        (await Allocation.exists({ previous: entry._id, status: "Pending" }))
+      )
+        conflict("Cancel or decline the pending transfer before closing.");
       entry.status = "Closed";
       entry.closed = today();
       item.used--;
@@ -253,9 +343,33 @@ export async function manage(actor, action, id, input) {
   const taken = new Set(
     await Allocation.distinct("unit", { facility: item._id, status: "Active" }),
   );
-  let unit = 1;
+  if (
+    input.unit !== undefined &&
+    (item.kind === "Library" || input.unit > item.capacity || taken.has(input.unit))
+  )
+    conflict("Selected unit unavailable.");
+  let unit = input.unit ?? 1;
   while (taken.has(unit)) unit++;
   if (unit > item.capacity) conflict("All units are assigned.");
+  if (entry.previous) {
+    const old = await Allocation.findOne({
+      _id: entry.previous,
+      student: entry.student,
+      kind: item.kind,
+      status: "Active",
+      due: { $gte: today() },
+    });
+    if (!old) conflict("Original allocation is no longer valid. Decline this transfer.");
+    const source = await Facility.findById(old.facility);
+    if (!source || source.used < 1 || source._id.equals(item._id))
+      conflict("Check the source allocation.");
+    old.status = "Closed";
+    old.closed = today();
+    old.decision = "Transferred to " + item.code;
+    source.used--;
+    await source.save();
+    await old.save();
+  }
   entry.set({ unit, due: input.due, issued: today(), status: "Active" });
   item.used++;
   await item.save();

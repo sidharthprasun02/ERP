@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { Session } from "../models/Session.js";
 import { inbox } from "./inbox.js";
 import { institution } from "./institution.js";
 import { publicRegistry, registry } from "./registry.js";
@@ -65,6 +66,28 @@ export function routes(config) {
     auth.changePassword,
   );
   router.use(signedIn, requireChanged, exportLimit(), track);
+  router.get("/auth/sessions", async (req, res) => {
+    const filter = {
+      user: req.user._id,
+      version: req.user.credentialVersion,
+      expiresAt: { $gt: new Date() },
+    };
+    const [current, others] = await Promise.all([
+      Session.findOne({ ...filter, _id: req.sessionId })
+        .select("createdAt expiresAt -_id")
+        .lean(),
+      Session.countDocuments({ ...filter, _id: { $ne: req.sessionId } }),
+    ]);
+    ok(res, { current, others });
+  });
+  router.post("/auth/sessions/revoke-others", limit(12), body({}), async (req, res) => {
+    const result = await Session.deleteMany({
+      user: req.user._id,
+      _id: { $ne: req.sessionId },
+      version: req.user.credentialVersion,
+    });
+    ok(res, { revoked: result.deletedCount });
+  });
   router.use("/inbox", inbox);
   router.use("/institution", institution);
   router.use("/registry", registry(config));

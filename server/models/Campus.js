@@ -11,6 +11,7 @@ const facility = new Schema(
     code: { ...line(32), uppercase: true },
     name: line(120),
     details: line(400),
+    stops: { type: [String], default: undefined },
     capacity: { type: Number, min: 1, max: 1000, required: true, validate: Number.isInteger },
     used: { type: Number, min: 0, default: 0 },
     archived: { type: Boolean, default: false },
@@ -28,6 +29,9 @@ const allocation = new Schema(
     facility: ref("Facility"),
     snapshot: { name: line(120), code: line(32), details: line(400) },
     student: ref("User"),
+    pickup: { type: String, maxlength: 100 },
+    previous: { type: Schema.Types.ObjectId, ref: "Allocation" },
+    fromCode: String,
     status: { type: String, enum: states, default: "Pending" },
     unit: { type: Number, min: 1, max: 1000 },
     due: String,
@@ -39,6 +43,7 @@ const allocation = new Schema(
   options,
 );
 allocation.index({ student: 1, kind: 1, status: 1 });
+allocation.index({ previous: 1, status: 1 });
 allocation.index({ facility: 1, status: 1, createdAt: 1, _id: 1 });
 allocation.index({ kind: 1, status: 1, due: 1 });
 allocation.index(

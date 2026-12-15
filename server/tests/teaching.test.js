@@ -694,6 +694,83 @@ test("office can allocate directly, students can cancel and historical details p
     (await get("student", "campus?kind=Hostel&view=activity&filter=Declined")).items[0].decision,
   ).toBe("Under repair");
 });
+test.each(["Hostel", "Transport"])(
+  "%s transfers preserve current occupancy until atomic approval",
+  async (kind) => {
+    const route = kind === "Transport";
+    const create = (code, extra = {}) =>
+      call("admin", "post", "campus", {
+        kind,
+        name: "North " + code,
+        code,
+        details: "Campus",
+        capacity: 2,
+        ...extra,
+      });
+    const act = (role, id, action, version, extra = {}) =>
+      call(role, "post", "campus/" + id + "/" + action, { version, ...extra });
+    const a = (await create("SWAP1").expect(201)).body.data.id;
+    const pickup = route ? { pickup: "08:30 Gate 2" } : {};
+    await create("BAD", { stops: ["09:00 Stop", "08:00 Gate"] }).expect(400);
+    const b = (
+      await create("SWAP2", route ? { stops: ["08:00 Gate 1", pickup.pickup] } : {}).expect(201)
+    ).body.data.id;
+    const due = "2099-01-01";
+    const previous = (
+      await act("admin", a, "assign", 0, { unit: 2, email: "student@college.test", due }).expect(
+        200,
+      )
+    ).body.data.id;
+    const catalog = "campus?kind=" + kind + "&view=catalog&q=SWAP";
+    const report = catalog + "&report=all";
+    await call("student", "get", report).expect(403);
+    expect((await get("student", catalog)).items[1].previous).toBe(previous);
+    await act("student2", b, "transfer", 0, { previous, ...pickup }).expect(404);
+    await act("student", b, "transfer", 0, { previous, pickup: "11:00 Unknown" }).expect(400);
+    const move = async () =>
+      (await act("student", b, "transfer", 0, { previous, ...pickup }).expect(200)).body.data.id;
+    await act("student", await move(), "cancel", 0).expect(200);
+    const pending = await move();
+    const pass = (
+      await call("admin", "post", "registry/pass", { allocation: previous }).expect(200)
+    ).body.data;
+    const verify = async () =>
+      (
+        await request(app)
+          .post("/api/public/verify")
+          .set("Origin", config.CLIENT_ORIGIN)
+          .send(pass)
+          .expect(200)
+      ).body.data.status;
+    expect(await verify()).toBe("Valid");
+    await act("admin", previous, "close", 0).expect(409);
+    await act("admin", pending, "approve", 0, { due, unit: 3 }).expect(409);
+    const before = (await get("admin", report)).items;
+    expect(before[0].used).toBe(1);
+    expect(before[1]).toMatchObject({ used: 0, transfers: 1 });
+    const occupied = (
+      await act("admin", b, "assign", 0, {
+        email: "student2@college.test",
+        unit: 2,
+        due,
+        ...pickup,
+      }).expect(200)
+    ).body.data.id;
+    await act("admin", pending, "approve", 0, { due, unit: 2 }).expect(409);
+    expect(await verify()).toBe("Valid");
+    await act("admin", occupied, "close", 0).expect(200);
+    await act("admin", pending, "approve", 0, { due, unit: 2 }).expect(200);
+    expect(await verify()).toBe("Inactive");
+    expect((await get("admin", report)).items.map((x) => x.used)).toEqual([0, 1]);
+    const path = "campus?kind=" + kind + "&view=activity&filter=Active";
+    expect((await get("student", path)).items[0]).toMatchObject({
+      unit: 2,
+      fromCode: "SWAP1",
+      ...pickup,
+    });
+    await act("admin", pending, "close", 1).expect(200);
+  },
+);
 test("parent access requires an explicit current link and never includes pending results", async () => {
   const body = { parent: "parent@college.test", student: "student@college.test" };
   await call("parent", "post", "family", body).expect(403);
@@ -1225,6 +1302,55 @@ test("approved leave, scoped cover and lecture completion", async () => {
   const saved = await get("hod", "lectures?date=" + past.date + "&report=all&filter=Completed");
   expect(saved.report[0].topic).toBe(past.topic);
   expect(saved.completed).toBe(1);
+});
+test("receipt reversals require a second reviewer, preserve history and reconcile aging", async () => {
+  const invoice = {
+    title: "Adjustment test",
+    email: "student@college.test",
+    amount: 15001,
+    due: new Date(Date.parse(today()) - 31 * 86400000).toISOString().slice(0, 10),
+  };
+  const { id } = (await call("accountant", "post", "fees", invoice).expect(201)).body.data;
+  const path = "fees/" + id;
+  const read = async (role = "accountant") =>
+    (await get(role, "fees?q=Adjustment%20test")).items[0];
+  const post = (role, action, data) => call(role, "post", path + "/" + action, data);
+  await post("accountant", "payments", { amount: 15001, reference: "ADJ-100" }).expect(201);
+  const payment = (await read()).payments[0]._id;
+  const request = (role, amount) =>
+    post(role, "reversals", { payment, amount, reason: "Duplicate bank entry" });
+  const review = (role, reversal, approve) =>
+    post(role, "reversal-review", { reversal, approve, decision: "Checked bank records" });
+  await request("student", 100).expect(403);
+  await request("admin", 15002).expect(409);
+  await request("admin", 5000).expect(201);
+  await request("accountant", 100).expect(409);
+  const first = (await read()).reversals[0]._id;
+  expect((await read("student")).reversals).toHaveLength(0);
+  await review("admin", first, true).expect(403);
+  await review("accountant", first, true).expect(403);
+  await review("super_admin", first, false).expect(201);
+  expect((await read()).paid).toBe(15001);
+  await request("accountant", 5000).expect(201);
+  const pending = (await get("admin", "fees?filter=Reversals")).items[0].reversals[1]._id;
+  await review("admin", pending, true).expect(201);
+  await review("admin", pending, true).expect(409);
+  expect((await read("student")).reversals[0].reason).toBeUndefined();
+  expect((await read()).paid).toBe(10001);
+  await request("accountant", 10002).expect(409);
+  await request("accountant", 10001).expect(201);
+  await review("admin", (await read()).reversals[2]._id, true).expect(201);
+  await call("admin", "delete", path, {}).expect(409);
+  const report = await get("admin", "fees/report");
+  const month = report.receipts.find((r) => r._id === today().slice(0, 7));
+  expect(month.reversed).toBe(15001);
+  expect(month.collected).toBe(month.gross - 15001);
+  expect(report.aging.find((r) => r._id === "31–60 days").outstanding).toBeGreaterThanOrEqual(
+    15001,
+  );
+  expect(report.aging.reduce((sum, r) => sum + r.outstanding, 0)).toBe(
+    report.invoices.reduce((sum, r) => sum + r.outstanding, 0),
+  );
 });
 test("office can revoke student access but cannot target super admins", async () => {
   const revoke = (id) => call("admin", "post", "users/" + id + "/revoke", {});

@@ -84,6 +84,22 @@ test("invalid credentials, invalid origin and structured input", async () => {
   await post("/login", { email: "admin@campus.test", password: "wrong" }).expect(401);
   await request(app).get("/api/dashboard").expect(401);
 });
+test("revoking other sessions invalidates access and refresh only for this account", async () => {
+  const first = await login("hod").expect(200);
+  const second = await login("hod").expect(200);
+  const other = await login("accountant").expect(200);
+  const current = second.body.data.accessToken;
+  const info = (await get("auth/sessions", current).expect(200)).body.data;
+  expect(info.others).toBe(1);
+  expect(Object.keys(info.current).sort()).toEqual(["createdAt", "expiresAt"]);
+  const revoke = () =>
+    post("/sessions/revoke-others").auth(current, { type: "bearer" }).expect(200);
+  expect((await revoke()).body.data.revoked).toBe(1);
+  await get("auth/me", first.body.data.accessToken).expect(401);
+  await post("/refresh", {}, first.headers["set-cookie"][0].split(";")[0]).expect(401);
+  await get("auth/me", other.body.data.accessToken).expect(200);
+  expect((await revoke()).body.data.revoked).toBe(0);
+});
 test("rotating secure cookies, logout, settings and access token lifetime", async () => {
   const r = await login("student").expect(200);
   expect(r.body.data.user.passwordHash).toBeUndefined();

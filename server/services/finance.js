@@ -69,10 +69,97 @@ export async function reviewCredit(user, { request, approve, decision }, key) {
   return invoice.save();
 }
 
+function remaining(invoice, payment) {
+  const p = invoice.payments.id(payment);
+  if (!p) fail(404, "Receipt unavailable.");
+  return (
+    p.amount -
+    invoice.reversals
+      .filter((r) => r.status === "Approved" && r.payment.equals(payment))
+      .reduce((sum, r) => sum + r.amount, 0)
+  );
+}
+export async function requestReversal(actor, data, key) {
+  const row = await Invoice.findById(key);
+  if (!row) fail(404, "Invoice unavailable.");
+  if (data.amount > remaining(row, data.payment))
+    fail(409, "Amount exceeds the remaining receipt value.");
+  if (row.reversals.some((r) => r.payment.equals(data.payment) && r.status === "Pending"))
+    fail(409, "This receipt already has a pending reversal.");
+  row.reversals.push({ ...data, requestedBy: actor._id });
+  return row.save();
+}
+export async function decideReversal(actor, { reversal, approve, decision }, key) {
+  const row = await Invoice.findById(key);
+  const item = row?.reversals.id(reversal);
+  if (!item) fail(404, "Reversal unavailable.");
+  if (item.requestedBy.equals(actor._id))
+    fail(403, "A different administrator must review this request.");
+  if (item.status !== "Pending") fail(409, "Already reviewed.");
+  if (approve) {
+    if (item.amount > remaining(row, item.payment) || item.amount > row.paid)
+      fail(409, "Receipt balance changed.");
+    row.paid -= item.amount;
+  }
+  Object.assign(item, {
+    status: approve ? "Approved" : "Rejected",
+    decision,
+    reviewedAt: new Date(),
+    reviewedBy: actor._id,
+  });
+  return row.save();
+}
+export function collections(match = {}, limit) {
+  const month = (date) => ({ $dateToString: { date, format: "%Y-%m", timezone: "Asia/Kolkata" } });
+  return Invoice.aggregate([
+    { $match: match },
+    {
+      $project: {
+        entries: {
+          $concatArrays: [
+            {
+              $map: {
+                input: "$payments",
+                as: "p",
+                in: { month: month("$$p.date"), gross: "$$p.amount", reversed: 0 },
+              },
+            },
+            {
+              $map: {
+                input: {
+                  $filter: {
+                    input: { $ifNull: ["$reversals", []] },
+                    as: "r",
+                    cond: { $eq: ["$$r.status", "Approved"] },
+                  },
+                },
+                as: "r",
+                in: { month: month("$$r.reviewedAt"), gross: 0, reversed: "$$r.amount" },
+              },
+            },
+          ],
+        },
+      },
+    },
+    { $unwind: "$entries" },
+    {
+      $group: {
+        _id: "$entries.month",
+        count: { $sum: 1 },
+        gross: { $sum: "$entries.gross" },
+        reversed: { $sum: "$entries.reversed" },
+      },
+    },
+    { $set: { collected: { $subtract: ["$gross", "$reversed"] } } },
+    { $sort: { _id: -1 } },
+    ...(limit ? [{ $limit: limit }] : []),
+  ]);
+}
 // Invoice totals are grouped by due month. Cash receipts use their actual posting month.
 export async function financialReport() {
   const balance = { $subtract: ["$amount", { $add: ["$paid", { $ifNull: ["$aid", 0] }] }] };
-  const [invoices, receipts] = await Promise.all([
+  const asOf = today();
+  const [invoices, receipts, aging] = await Promise.all([
     Invoice.aggregate([
       {
         $group: {
@@ -87,19 +174,33 @@ export async function financialReport() {
       },
       { $sort: { _id: -1 } },
     ]),
+    collections(),
     Invoice.aggregate([
-      { $unwind: "$payments" },
+      {
+        $project: {
+          balance,
+          days: { $divide: [{ $subtract: [new Date(asOf), { $toDate: "$due" }] }, 86400000] },
+        },
+      },
+      { $match: { balance: { $gt: 0 } } },
       {
         $group: {
           _id: {
-            $dateToString: { date: "$payments.date", format: "%Y-%m", timezone: "Asia/Kolkata" },
+            $switch: {
+              branches: [0, 30, 60, 90].map((n, i) => ({
+                case: { $lte: ["$days", n] },
+                then: ["Current", "1–30 days", "31–60 days", "61–90 days"][i],
+              })),
+              default: "91+ days",
+            },
           },
           count: { $sum: 1 },
-          collected: { $sum: "$payments.amount" },
+          outstanding: { $sum: "$balance" },
+          first: { $min: "$days" },
         },
       },
-      { $sort: { _id: -1 } },
+      { $sort: { first: 1 } },
     ]),
   ]);
-  return { invoices, receipts, asOf: today() };
+  return { invoices, receipts, aging, asOf };
 }

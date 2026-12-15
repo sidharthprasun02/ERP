@@ -44,7 +44,7 @@ const textFields = {
   assignments: ["title"],
   submissions: ["body"],
 };
-export const statuses = ["Paid", "Pending", "Overdue", "Transfers", "Scholarships"];
+export const statuses = ["Paid", "Pending", "Overdue", "Transfers", "Scholarships", "Reversals"];
 export const status = (row) =>
   row.paid + (row.aid || 0) === row.amount ? "Paid" : row.due < today() ? "Overdue" : "Pending";
 export async function list(user, key, { q, page, size, filter, sort, order, assignment }) {
@@ -59,7 +59,10 @@ export async function list(user, key, { q, page, size, filter, sort, order, assi
   if (key === "notices") Object.assign(where, await noticesFor(user));
   if (key === "fees") Object.assign(where, feeScope(user));
   if (filter) {
-    if (key === "fees" && ["Transfers", "Scholarships"].includes(filter)) {
+    if (key === "fees" && filter === "Reversals") {
+      if (user.role === "student") fail(403, "Office review only.");
+      where["reversals.status"] = "Pending";
+    } else if (key === "fees" && ["Transfers", "Scholarships"].includes(filter)) {
       where.requests = {
         $elemMatch: {
           kind: filter === "Transfers" ? "Transfer" : "Scholarship",
@@ -103,7 +106,21 @@ export async function list(user, key, { q, page, size, filter, sort, order, assi
     cursor.populate("course", "code name section batch semester").populate("author", "name");
   if (key === "notices") cursor.populate("department", "name");
   const [items, total] = await Promise.all([cursor.lean(), Model.countDocuments(where)]);
-  if (key === "fees") for (const r of items) r.status = status(r);
+  if (key === "fees")
+    for (const r of items) {
+      r.status = status(r);
+      if (user.role === "student") {
+        r.reversals = (r.reversals || [])
+          .filter((x) => x.status === "Approved")
+          .map(({ payment, amount, status, reviewedAt }) => ({
+            payment,
+            amount,
+            status,
+            reviewedAt,
+          }));
+        for (const p of r.payments) delete p.receivedBy;
+      } else for (const x of r.reversals || []) x.own = String(x.requestedBy) === String(user._id);
+    }
   if (key === "assignments") {
     const match = { assignment: { $in: items.map((r) => r._id) } };
     if (user.role === "student") match.student = user._id;

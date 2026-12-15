@@ -107,7 +107,7 @@ export async function inboxItems(user, remindersOnly = false) {
       add(
         a,
         "Campus",
-        a.kind === "Library" ? "/campus?view=loans" : "/campus",
+        a.kind === "Library" ? "/campus?view=loans" : "/campus?view=activity&kind=" + a.kind,
         a.snapshot.name,
         a.due,
         a.kind + (a.due < day ? " overdue" : " due"),

@@ -1,3 +1,4 @@
+import { hasMail, sendMail } from "../services/mail.js";
 import { User } from "../models/User.js";
 import { hash, randomToken } from "./session.js";
 
@@ -5,8 +6,7 @@ export async function requestRecovery(email, config, send = fetch) {
   const now = new Date();
   const filter = { email, active: true };
   if (
-    !config.RESEND_API_KEY ||
-    !config.MAIL_FROM ||
+    !hasMail(config) ||
     (config.MAIL_TEST_TO && email !== config.MAIL_TEST_TO) ||
     email.endsWith(".test")
   ) {
@@ -23,20 +23,12 @@ export async function requestRecovery(email, config, send = fetch) {
   // Keep the HTTP response independent of mailbox existence and provider latency.
   async function deliver() {
     try {
-      const response = await send("https://api.resend.com/emails", {
-        method: "POST",
-        redirect: "error",
-        signal: AbortSignal.timeout(10000),
-        headers: {
-          Authorization: "Bearer " + config.RESEND_API_KEY,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          from: config.MAIL_FROM,
-          to: [email],
-          subject: "Reset your Campus OS password",
-          text: `Use this private link within 15 minutes to choose a new password:\n${config.CLIENT_ORIGIN}/reset-password#${token}\n\nIf you did not request this, ignore this email.`,
-        }),
+      const response = await sendMail(config, send, {
+        kind: "reset",
+        to: email,
+        token,
+        subject: "Reset your Campus OS password",
+        text: `Use this private link within 15 minutes to choose a new password:\n${config.CLIENT_ORIGIN}/reset-password#${token}\n\nIf you did not request this, ignore this email.`,
       });
       if (response.ok) return;
     } catch {

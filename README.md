@@ -167,3 +167,11 @@ Lists use page, size, q, sort, order and resource-specific filters. Amounts use 
 ## Checks and future work
 
 Run `npm run lint` in each application, `npm test` in server and `npm run build` in client with VITE_API_URL set. Tests use a disposable database. Before using real student data, review dependency advisories, institutional privacy requirements, backup and recovery procedures and load limits. Future work includes payment reversals, assignment attachments and browser regression tests.
+
+## Gmail delivery without a custom domain
+
+Deploy server/mail/Code.gs as a standalone Apps Script web app executing as the sender. Check the fixed portal URL before deploying. Set MAIL_SECRET in script properties to a randomly generated 64-character hex string. In Render set the same MAIL_SECRET and the production /exec URL as MAIL_RELAY_URL. Grant MailApp sending permission and allow anonymous web requests so the server can submit signed messages. Do not commit the key or place it in browser code.
+
+Set MAIL_TEST_TO to one real address during verification. Remove it only after confirming a recovery email reaches that inbox. The relay takes precedence over Resend. To revert to the Resend test configuration, restore MAIL_TEST_TO and remove both relay variables together.
+
+Personal Google accounts have a daily recipient limit. The relay reserves the final ten recipients for password recovery. Notice and reminder delivery requires user opt-in and an awake backend. Delivery can be delayed when the free service sleeps or quota runs out. The relay only accepts signed fixed templates. It rejects stale requests and uses temporary cache entries to reduce duplicates. Do not rely on it for emergency broadcasts.

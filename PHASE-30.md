@@ -26,4 +26,8 @@ Start the disposable API with `npm run demo` in server and the Vite client with 
 
 ## Production checks
 
+Use installed Chrome and run `npm ci` in client. Supply CAMPUS_OWNER and CAMPUS_PASSWORD through a private process environment for the Super Admin. The other six credentials come from the ignored server/.env.role-logins.txt on the operator PC. Run `npm run test:live` in client, or append `-- student` to test one role. Each role consumes one live login attempt. Allow for the ten-attempt limit per 15 minutes.
+
+The suite signs into the production site in separate contexts, visits sidebar pages, checks 360px overflow, opens the mobile menu, checks a restricted route, reloads a protected page and verifies logout. It blocks writes except authentication and skips service workers. Use a disposable environment for record changes.
+
 Verify that the production entry script matches the release build, direct page URLs serve the SPA, the API health endpoint reports ready and protected endpoints require sign-in. Only the client, tests and documentation changed after the Phase 29 API release. Production recovery, email delivery and authenticated checks against real accounts remain separate operational checks.

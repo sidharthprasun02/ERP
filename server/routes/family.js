@@ -1,3 +1,4 @@
+import { alertsEnabled } from "../services/mail.js";
 import { Router } from "express";
 import { z } from "zod";
 import { Family, Subscription, Invoice } from "../models/Operations.js";
@@ -135,7 +136,7 @@ export function family(config) {
       fees: { billed, paid, aid, balance: billed - paid - aid },
     });
   });
-  const configured = !config.MAIL_TEST_TO && !!(config.RESEND_API_KEY && config.MAIL_FROM);
+  const configured = alertsEnabled(config);
   router.get("/notifications", checkPermission("notices", "read"), async (req, res) => {
     const sub = await Subscription.findOne({ user: req.user._id });
     ok(res, { configured, enabled: !!sub && sub.notices !== false, digest: !!sub?.digest });

@@ -6,6 +6,7 @@ import { Records, Tools } from "../teaching/Controls";
 import { useList } from "../teaching/data";
 import { api, message } from "../../api/http";
 import "./campus.css";
+import { Pass } from "../registry/Document";
 
 const services = {
   Library: {
@@ -251,6 +252,9 @@ function Panel({ kind, view, switchView }) {
         ),
         Actions: (r) => (
           <div className="campus-actions">
+            {r.status === "Active" && r.due >= list.data.today && (
+              <Pass row={r} unit={service.unit} />
+            )}
             {r.status === "Pending" &&
               (staff ? (
                 <>

@@ -10,7 +10,12 @@ const base = {
   courses: read,
 };
 const academic = { ...base, attendance: read, marks: read, assignments: read };
+const community = ["read", "events", "alumni"];
+const employee = [...community, "leave", "payslips"];
 const office = {
+  institution: [...employee, "review", "assets", "organize", "moderate", "report"],
+  registry: ["read", "review", "documents", "issue", "fund"],
+  support: ["read", "report", "resolve", "summary"],
   desk: ["read", "verify", "review", "report", "capacity"],
   careers: ["read", "manage", "review"],
   family: ["read", "link", "revoke"],
@@ -33,6 +38,8 @@ const office = {
 export const permissions = {
   super_admin: {
     ...office,
+    institution: [...office.institution, "payroll", "release"],
+    support: [...office.support, "plan"],
     desk: [...office.desk, "issue"],
     exams: [...office.exams, "score", "submit", "approve", "resolve"],
     admins: manage,
@@ -45,6 +52,8 @@ export const permissions = {
   },
   admin: office,
   hod: {
+    institution: [...employee, "review"],
+    support: ["read", "report", "plan", "summary"],
     desk: ["read", "verify", "review", "report", "capacity"],
     exams: ["read", "schedule", "approve", "resolve", "report"],
     performance: read,
@@ -61,6 +70,8 @@ export const permissions = {
     notices: manage,
   },
   faculty: {
+    institution: employee,
+    support: ["read", "report"],
     desk: ["read", "verify", "issue", "report"],
     exams: ["read", "score", "submit", "report"],
     ...academic,
@@ -71,6 +82,9 @@ export const permissions = {
     notices: manage,
   },
   student: {
+    institution: [...community, "profile"],
+    registry: ["read", "documents"],
+    support: ["read", "submit"],
     desk: ["read", "apply", "card", "checkin"],
     insights: read,
     careers: ["read", "apply", "respond"],
@@ -83,6 +97,8 @@ export const permissions = {
     assignments: ["read", "submit"],
   },
   accountant: {
+    institution: [...employee, "payroll"],
+    registry: ["read", "fund"],
     profile: base.profile,
     dashboard: read,
     fees: finance,

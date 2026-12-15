@@ -1,4 +1,5 @@
 import { Invoice } from "../models/Operations.js";
+import { Scheme } from "../models/Registry.js";
 import { fail } from "../utils/http.js";
 import { today } from "./operations.js";
 
@@ -13,10 +14,27 @@ export function recordPayment(invoice, { amount, reference }, actor) {
   invoice.payments.push({ amount, reference, receivedBy: actor._id });
   invoice.paid += amount;
 }
-export async function requestCredit(user, { kind, amount, detail }, key) {
+export async function requestCredit(user, { kind, amount, detail, scheme }, key) {
   const invoice = await Invoice.findOne({ _id: key, student: user._id });
   if (!invoice) fail(404, "Invoice unavailable.");
   checkBalance(invoice, amount);
+  if (scheme && kind !== "Scholarship") fail(400, "Select a scholarship request.");
+  if (kind === "Scholarship") {
+    const program = await Scheme.findOne(scheme ? { _id: scheme } : { subject: detail }).collation({
+      locale: "en",
+      strength: 2,
+    });
+    if (scheme && !program) fail(404, "Scholarship unavailable.");
+    if (program) {
+      if (program.closed || program.deadline < today()) fail(409, "Applications are closed.");
+      detail = program.subject;
+      const awarded = invoice.requests
+        .filter((r) => r.kind === kind && r.status === "Approved" && r.detail === detail)
+        .reduce((sum, r) => sum + r.amount, 0);
+      if (awarded + amount > program.amount)
+        fail(400, "Request exceeds the scholarship limit for this invoice.");
+    }
+  }
   if (invoice.requests.some((r) => r.kind === kind && r.status === "Pending"))
     fail(409, "An application of this type is already pending.");
   if (invoice.requests.length >= 50)

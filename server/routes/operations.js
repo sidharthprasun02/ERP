@@ -163,7 +163,12 @@ write(
   "post",
   "/fees/:id/request",
   "request",
-  { kind: z.enum(["Transfer", "Scholarship"]), amount, detail: z.string().trim().min(3).max(120) },
+  {
+    kind: z.enum(["Transfer", "Scholarship"]),
+    amount,
+    detail: z.string().trim().min(3).max(120),
+    scheme: id.optional(),
+  },
   requestCredit,
 );
 write(

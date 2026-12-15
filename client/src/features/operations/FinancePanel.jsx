@@ -1,4 +1,5 @@
 import { useState } from "react";
+import ScholarshipPicker from "../registry/ScholarshipPicker";
 import { api, message } from "../../api/http";
 import { useAuth } from "../../hooks/useAuth";
 import { Button, Input, Modal, Badge } from "../../components/ui";
@@ -67,7 +68,12 @@ export function Applications({ row, done }) {
     const values = Object.fromEntries(new FormData(event.currentTarget));
     const payload = item
       ? { request: item._id, approve: values.status === "Approved", decision: values.decision }
-      : { kind, detail: values.detail, amount: Math.round(Number(values.amount) * 100) };
+      : {
+          kind,
+          detail: values.detail,
+          scheme: values.scheme,
+          amount: Math.round(Number(values.amount) * 100),
+        };
     wait(true);
     fail("");
     try {
@@ -112,13 +118,17 @@ export function Applications({ row, done }) {
                 max={balance(row) / 100}
                 name="amount"
               />
-              <Input
-                required
-                name="detail"
-                label={kind === "Transfer" ? "Bank transaction reference" : "Scholarship scheme"}
-                minLength={3}
-                maxLength={kind === "Transfer" ? 64 : 120}
-              />
+              {kind === "Transfer" ? (
+                <Input
+                  required
+                  name="detail"
+                  label="Bank transaction reference"
+                  minLength={3}
+                  maxLength={64}
+                />
+              ) : (
+                <ScholarshipPicker />
+              )}
               <Button busy={busy}>Submit for review</Button>
             </fieldset>
           )}

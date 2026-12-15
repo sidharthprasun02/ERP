@@ -1,5 +1,11 @@
 # Campus OS
 
+[Phase 20 staff, assets, events, alumni and institutional reporting](PHASE-20.md)
+
+[Phase 19 admissions, scholarships, digital certificates and campus passes](PHASE-19.md)
+
+[Phase 18 student support, evaluations and timetable planning](PHASE-18.md)
+
 [Phase 17 academic desk, QR check-in, leave and workload reports](PHASE-17.md)
 
 [Phase 16 mobile installation, offline exams and campus alerts](PHASE-16.md)

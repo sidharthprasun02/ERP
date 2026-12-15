@@ -1,6 +1,23 @@
 import { Attendance } from "../models/Teaching.js";
 
 const average = (values) => values.reduce((sum, v) => sum + v, 0) / values.length;
+// Ordinary least squares over the latest eight reviewed submissions, ordered by submission.
+export function fitScores(scores) {
+  const y = scores.slice(-8),
+    n = y.length;
+  if (n < 5) return null;
+  const center = (n - 1) / 2,
+    mean = average(y);
+  const slope =
+    y.reduce((sum, v, i) => sum + (i - center) * (v - mean), 0) / ((n * (n * n - 1)) / 12);
+  const residual = average(y.map((v, i) => Math.abs(v - mean - slope * (i - center))));
+  return {
+    n,
+    slope: Number(slope.toFixed(1)),
+    estimate: Math.round(Math.min(100, Math.max(0, mean + slope * (n - center)))),
+    error: Math.round(residual),
+  };
+}
 export function forecast(scores) {
   const recent = scores.slice(-3);
   const prediction = recent.length === 3 ? Math.round(average(recent)) : null;
@@ -42,12 +59,10 @@ export async function attendanceTrend(course, students) {
     { $sort: { _id: -1 } },
     { $limit: 12 },
   ]);
-  return days
-    .reverse()
-    .map((r) => ({
-      date: r._id,
-      value: Math.round((100 * r.present) / r.held),
-      present: r.present,
-      held: r.held,
-    }));
+  return days.reverse().map((r) => ({
+    date: r._id,
+    value: Math.round((100 * r.present) / r.held),
+    present: r.present,
+    held: r.held,
+  }));
 }

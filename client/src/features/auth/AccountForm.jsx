@@ -138,7 +138,11 @@ export default function AccountForm({ mode }) {
         )}
         <footer>
           {login ? (
-            <Link to="/forgot-password">Forgot password?</Link>
+            <div className="flex flex-wrap gap-4 justify-center">
+              <Link to="/forgot-password">Forgot password?</Link>
+              <Link to="/admissions">Admissions</Link>
+              <Link to="/verify">Verify document</Link>
+            </div>
           ) : change && user?.mustChangePassword ? (
             <button onClick={() => signOut().catch((e) => announce(message(e)))}>Sign out</button>
           ) : (

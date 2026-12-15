@@ -1,5 +1,8 @@
 import { createElement, useState } from "react";
 import { QrCode } from "lucide-react";
+import { ScrollText } from "lucide-react";
+import { Landmark } from "lucide-react";
+import { HeartHandshake } from "lucide-react";
 import { IdCard, FileCheck2, Building2, UsersRound, BriefcaseBusiness } from "lucide-react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { PanelLeft, LogOut, Settings, UserRound, LayoutDashboard, ShieldCheck } from "lucide-react";
@@ -14,6 +17,9 @@ import { Brand, Modal, Button } from "../ui";
 const links = [
   ["/", "Overview", LayoutDashboard, "dashboard"],
   ["/desk", "Academic desk", QrCode, "desk"],
+  ["/support", "Student support", HeartHandshake, "support"],
+  ["/registry", "College records", ScrollText, "registry"],
+  ["/institution", "Institution", Landmark, "institution"],
   ["/exams", "Examinations", FileCheck2, "exams"],
   ["/campus", "Campus services", Building2, "campus"],
   ["/family", "Family portal", UsersRound, "family"],

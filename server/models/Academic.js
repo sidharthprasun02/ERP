@@ -1,10 +1,13 @@
 import mongoose from "mongoose";
+import { initInstitution } from "./Institution.js";
 mongoose.set("transactionAsyncLocalStorage", true);
 import { User } from "./User.js";
 import { initTeaching } from "./Teaching.js";
 import { initOperations } from "./Operations.js";
 import { Company, Opening, Application } from "./Careers.js";
 import { Facility, Allocation } from "./Campus.js";
+import { Feedback, Grievance } from "./Support.js";
+import { Admission, Certificate, Scheme } from "./Registry.js";
 const { Schema } = mongoose;
 const ref = (model) => ({
   type: Schema.Types.ObjectId,
@@ -87,6 +90,9 @@ export const resources = {
   enrollments: Enrollment,
 };
 export const initAcademic = async () => {
+  await initInstitution();
+  await Promise.all([Admission.init(), Certificate.init(), Scheme.init()]);
+  await Promise.all([Feedback.init(), Grievance.init()]);
   await initTeaching();
   await initOperations();
   await Promise.all([Company.init(), Opening.init(), Application.init()]);

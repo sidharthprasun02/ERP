@@ -5,7 +5,7 @@ import { target, mutate } from "./registrar.js";
 import { pageOf, cohort, summaries } from "./teaching.js";
 import { grade, policy } from "../config/grading.js";
 import { fail } from "../utils/http.js";
-import { forecast, describe, attendanceTrend } from "./analytics.js";
+import { forecast, describe, attendanceTrend, fitScores } from "./analytics.js";
 import { today } from "./operations.js";
 
 export async function performance(actor, query) {
@@ -69,6 +69,7 @@ export async function performance(actor, query) {
       reviewed: s?.reviewed || 0,
       overdue: s?.overdue ?? past.size,
       ...forecast(s?.values || []),
+      model: fitScores(s?.values || []),
       coursework: s?.possible ? Math.round((s.points * 100) / s.possible) : null,
     };
   });

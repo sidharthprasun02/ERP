@@ -15,6 +15,9 @@ export function deskCSV(items, workload) {
         ["Student", "From", "Through", "Status"],
         ...items.map((r) => [r.name, r.start, r.end, r.status]),
       ];
+  return csvFile(rows);
+}
+export function csvFile(rows) {
   const quote = (v) => {
     const s = String(v ?? "");
     return '"' + (/^\s*[=+@-]/.test(s) ? "'" : "") + s.replaceAll('"', '""') + '"';

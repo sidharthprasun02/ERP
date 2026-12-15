@@ -59,6 +59,26 @@ export function Estimate({ row }) {
           : "Based on " + row.recent.map(percentage).join(", ")}
       </small>
       {row.delta !== null && <small>Change {change(row.delta)}</small>}
+      {row.model && (
+        <details>
+          <summary>Trend estimate · {row.model.estimate}%</summary>
+          <p>
+            Linear regression on the last {row.model.n} reviewed submissions. Scores changed by{" "}
+            {row.model.slope} percentage points per submission. Average distance from the fitted
+            line was {row.model.error} points.
+          </p>
+          <p>
+            {row.overdue
+              ? "Start with overdue work."
+              : row.model.error > 12
+                ? "Scores vary. Review the lowest scoring tasks with your instructor."
+                : row.model.slope < -2
+                  ? "Revisit recent feedback before the next submission."
+                  : "Practise with a new problem before the next submission."}{" "}
+            Use this estimate for study planning only.
+          </p>
+        </details>
+      )}
     </>
   );
 }

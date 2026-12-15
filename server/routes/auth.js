@@ -1,5 +1,8 @@
 import { Router } from "express";
-import {desk} from "./desk.js";
+import { institution } from "./institution.js";
+import { publicRegistry, registry } from "./registry.js";
+import { desk } from "./desk.js";
+import { support } from "./support.js";
 import { identity, preference, provider } from "../services/push.js";
 import { exportLimit } from "../middleware/requests.js";
 import { exams } from "./exams.js";
@@ -40,6 +43,7 @@ export function routes(config) {
   const router = Router(),
     auth = authController(config),
     signedIn = authenticate(config);
+  publicRegistry(router, config, limit);
   router.post("/auth/login", limit(10), body({ email, password: secret }), auth.login);
   router.post("/auth/refresh", limit(300), body({}), auth.refresh);
   router.post("/auth/logout", body({}), auth.logout);
@@ -59,7 +63,10 @@ export function routes(config) {
     auth.changePassword,
   );
   router.use(signedIn, requireChanged, exportLimit(), track);
-  router.use("/desk",desk(config));
+  router.use("/institution", institution);
+  router.use("/registry", registry(config));
+  router.use("/desk", desk(config));
+  router.use("/support", support);
   router.get("/push", (req, res) => ok(res, { publicKey: identity()?.publicKey || null }));
   const subscription = body({
     endpoint: z.string().max(2048).refine(provider, "Unsupported push service."),

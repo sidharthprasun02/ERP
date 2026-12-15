@@ -9,6 +9,7 @@ import { issue, randomToken } from "../services/session.js";
 import { grade, average, attendanceSummary } from "../config/grading.js";
 import { dispatch } from "../services/notifications.js";
 import { forecast } from "../services/analytics.js";
+import { fitScores } from "../services/analytics.js";
 import { Subscription, Notice } from "../models/Operations.js";
 const config = {
   CLIENT_ORIGIN: "http://127.0.0.1:5174",
@@ -541,9 +542,15 @@ test.each(["Library", "Hostel", "Transport"])(
     const other = winner === a ? b : a;
     expect((await get("admin", path + "catalog&filter=Full")).total).toBe(1);
     expect((await get("admin", path + "activity&filter=Active")).items[0].unit).toBe(1);
+    const pass = (await call("admin", "post", "registry/pass", { allocation: winner }).expect(200))
+      .body.data;
+    const verify = () =>
+      request(app).post("/api/public/verify").set("Origin", config.CLIENT_ORIGIN).send(pass);
+    expect((await verify().expect(200)).body.data.status).toBe("Valid");
     await act("admin", winner, "renew", 1, { due: "2090-02-01" }).expect(200);
     await act("admin", winner, "close", 1).expect(409);
     await act("admin", winner, "close", 2).expect(200);
+    expect((await verify().expect(200)).body.data.status).toBe("Inactive");
     await act("admin", other, "approve", 0, due).expect(200);
     await act("admin", other, "close", 1).expect(200);
     const row = (await get("admin", path + "catalog&q=T01")).items[0];
@@ -737,6 +744,260 @@ test("leave review is scoped and final, workload limits require management", asy
   await set("hod").expect(200);
   expect((await get("faculty", "desk?view=load")).items[0].hours).toBe(15);
   await call("student", "get", "desk?view=load").expect(403);
+});
+test("local trend estimates use enough observations and stay bounded", () => {
+  expect(fitScores([0, 50, 80])).toBeNull();
+  expect(fitScores([10, 20, 30, 40, 50])).toEqual({ n: 5, slope: 10, estimate: 60, error: 0 });
+  expect(fitScores([0, 25, 50, 75, 100]).estimate).toBe(100);
+});
+test("support protects grievances, evaluation privacy and faculty scopes", async () => {
+  const post = (r, path, data) => call(r, "post", "support/" + path, data);
+  const data = {
+    subject: "Study room",
+    detail: "Provide a quiet study room",
+    category: "Facilities",
+  };
+  const row = (await post("student", "cases", data).expect(201)).body.data;
+  expect((await get("student2", "support?view=cases")).total).toBe(0);
+  await call("hod", "get", "support?view=cases").expect(403);
+  const review = (stage, version) =>
+    call("admin", "patch", "support/cases/" + row._id + "/review", {
+      stage,
+      version,
+      reply: "Request recorded",
+    });
+  await review("Resolved", 0).expect(409);
+  await review("Reviewing", 0).expect(200);
+  await review("Resolved", 0).expect(409);
+  await review("Resolved", 1).expect(200);
+  const course = (await get("student", "support?view=feedback")).items[0];
+  const vote = { course: course._id, faculty: course.faculty, clarity: 4, support: 5 };
+  await post("student", "feedback", { ...vote, course: c4 }).expect(404);
+  await post("student", "feedback", vote).expect(201);
+  await post("student", "feedback", vote).expect(409);
+  const result = (await get("faculty", "support?view=feedback")).items.find(
+    (c) => c._id === course._id,
+  );
+  expect(result.stage).toBe("Waiting");
+  expect(result.clarity).toBeUndefined();
+  await call("student", "get", "support?view=attendance").expect(403);
+  expect((await get("admin", "support/summary")).cases.Resolved).toBe(1);
+  expect((await get("hod", "support/summary")).cases).toBeUndefined();
+  const report = await get("faculty", "support?view=attendance&report=all");
+  expect(report.items.every((r) => r.percent < 75 && r.needed > 0)).toBe(true);
+});
+test("schedule generation requires a complete current preview", async () => {
+  const plan = (r, body) => call(r, "post", "support/plan", body);
+  const opts = { rooms: ["NEW HALL"], periods: 2 };
+  await plan("faculty", opts).expect(403);
+  const preview = (await plan("hod", opts).expect(200)).body.data;
+  expect(preview.items.length).toBeGreaterThan(0);
+  expect(preview.unplaced).toHaveLength(0);
+  const publish = { ...opts, confirm: preview.digest };
+  await plan("hod", { ...publish, rooms: ["OTHER"] }).expect(409);
+  await plan("hod", publish).expect(200);
+  await plan("hod", publish).expect(409);
+});
+test("attendance recovery counts only held sessions and stays scoped to assigned faculty", async () => {
+  const { program, batch, department, section, semester } = await Enrollment.findOne({
+    student: users.student,
+  });
+  const course = await Course.create({
+    code: "TEST18",
+    name: "Recovery test",
+    faculty: users.faculty,
+    credits: 2,
+    program,
+    batch,
+    department,
+    section,
+    semester,
+  });
+  await mongoose.model("Attendance").insertMany(
+    ["Present", "Absent", "Excused"].map((status, i) => ({
+      course: course._id,
+      student: users.student,
+      status,
+      date: "2026-05-14",
+      period: i + 1,
+      updatedBy: users.faculty,
+    })),
+  );
+  const path = "support?view=attendance&q=TEST18";
+  const rows = (await get("faculty", path)).items;
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({ percent: 50, needed: 2, present: 1, held: 2 });
+  expect((await get("faculty2", path)).total).toBe(0);
+  await mongoose.model("Attendance").insertMany(
+    [4, 5].map((period) => ({
+      course: course._id,
+      student: users.student,
+      status: "Present",
+      date: "2026-05-14",
+      period,
+      updatedBy: users.faculty,
+    })),
+  );
+  expect((await get("faculty", path)).total).toBe(0);
+});
+test("admissions status requires both contact and tracking code, with versioned decisions", async () => {
+  const pub = (path, data) =>
+    request(app)
+      .post("/api/public/" + path)
+      .set("Origin", config.CLIENT_ORIGIN)
+      .send(data);
+  const program = (await request(app).get("/api/public/programs").expect(200)).body.data[0]._id;
+  const email = "applicant@example.org";
+  const { tracking } = (
+    await pub("apply", {
+      program,
+      email,
+      name: "Test Applicant",
+      statement: "I want to study computing.",
+    }).expect(201)
+  ).body.data;
+  await pub("track", { tracking, email: "wrong@example.org" }).expect(404);
+  await call("student", "get", "registry?view=admissions").expect(403);
+  const item = (await get("admin", "registry?view=admissions")).items[0];
+  expect(item.digest).toBeUndefined();
+  const decide = (status, version) =>
+    call("admin", "patch", "registry/admissions/" + item._id + "/review", {
+      reply: "Please contact the office.",
+      status,
+      version,
+    });
+  await decide("Offered", 0).expect(409);
+  await decide("Reviewing", 0).expect(200);
+  await decide("Offered", 1).expect(200);
+  const final = (await pub("track", { tracking, email }).expect(200)).body.data;
+  expect(final.status).toBe("Offered");
+  expect(final.statement).toBeUndefined();
+});
+test("certificate ownership, signed verification and revocation", async () => {
+  const data = {
+    subject: "Enrollment",
+    description: "Student in good standing",
+    email: "student@college.test",
+  };
+  await call("student", "post", "registry/certificates", data).expect(403);
+  await call("admin", "post", "registry/certificates", data).expect(201);
+  expect((await get("student2", "registry?view=certificates")).total).toBe(0);
+  const row = (await get("student", "registry?view=certificates")).items[0];
+  const verify = (code) =>
+    request(app).post("/api/public/verify").set("Origin", config.CLIENT_ORIGIN).send({ code });
+  expect((await verify(row.code).expect(200)).body.data.status).toBe("Valid");
+  await verify("a" + row.code.slice(1)).expect(404);
+  await call("admin", "patch", "registry/certificates/" + row._id + "/close", {}).expect(200);
+  expect((await verify(row.code).expect(200)).body.data.status).toBe("Revoked");
+});
+test("scheme awards enforce limits and closure", async () => {
+  const scheme = {
+    subject: "Science award",
+    description: "Open to science students",
+    amount: 10000,
+    deadline: "2099-01-01",
+  };
+  await call("student", "post", "registry/schemes", scheme).expect(403);
+  const item = (await call("accountant", "post", "registry/schemes", scheme).expect(201)).body.data;
+  const invoice = (
+    await call("admin", "post", "fees", {
+      email: "student@college.test",
+      amount: 20000,
+      title: "Course fee",
+      due: "2099-01-01",
+    }).expect(201)
+  ).body.data;
+  const apply = (amount) =>
+    call("student", "post", "fees/" + invoice.id + "/request", {
+      kind: "Scholarship",
+      detail: scheme.subject,
+      scheme: item._id,
+      amount,
+    });
+  await apply(12000).expect(400);
+  await call("admin", "patch", "registry/schemes/" + item._id + "/close", {}).expect(200);
+  await apply(8000).expect(409);
+});
+const officePost = (role, path, data) => call(role, "post", "institution/" + path, data);
+const officePatch = (role, path, version, data = {}) =>
+  call(role, "patch", "institution/" + path, { version, ...data });
+test("payroll protects drafts, separates confirmation and limits employee access", async () => {
+  const pay = {
+    email: "faculty@college.test",
+    month: "2026-11",
+    basic: 5000000,
+    allowance: 250000,
+    deduction: 100000,
+  };
+  await officePost("admin", "payroll", pay).expect(403);
+  const { id } = (await officePost("accountant", "payroll", pay).expect(201)).body.data;
+  await officePost("accountant", "payroll", pay).expect(409);
+  expect((await get("faculty", "institution?view=payslips&filter=Draft")).total).toBe(0);
+  const path = "payroll/" + id + "/";
+  await officePatch("accountant", path + "release", 0).expect(403);
+  await officePatch("super_admin", path + "release", 0).expect(200);
+  expect((await get("faculty", "institution?view=payslips")).items[0].net).toBe(5150000);
+  expect((await get("faculty2", "institution?view=payslips")).total).toBe(0);
+  await officePatch("accountant", path + "paid", 1, { reference: "TEST123" }).expect(200);
+  await officePatch("accountant", path + "paid", 1, { reference: "TEST123" }).expect(409);
+  expect((await get("admin", "institution/report")).stats.payroll).toBeUndefined();
+  await call("student", "get", "institution/report").expect(403);
+});
+test("staff leave, review scopes and asset custody", async () => {
+  const dates = { start: "2099-02-01", end: "2099-02-05", reason: "Personal leave" };
+  const row = (await officePost("faculty", "leave", dates).expect(201)).body.data;
+  await officePost("faculty", "leave", dates).expect(409);
+  const decision = { status: "Approved", decision: "Covered" };
+  await officePatch("hod", "leave/" + row.id + "/decide", 0, decision).expect(200);
+  const mine = (await officePost("hod", "leave", dates).expect(201)).body.data;
+  await officePatch("hod", "leave/" + mine.id + "/decide", 0, decision).expect(403);
+  const asset = (
+    await officePost("admin", "assets", {
+      tag: "LAB-1",
+      name: "Projector",
+      location: "Main hall",
+      cost: 220000,
+    }).expect(201)
+  ).body.data;
+  const a = "assets/" + asset.id + "/";
+  await officePatch("admin", a + "assign", 0, { email: "faculty@college.test" }).expect(200);
+  await officePatch("admin", a + "retire", 1).expect(409);
+  await officePatch("admin", a + "return", 1).expect(200);
+  await officePatch("admin", a + "service", 2).expect(200);
+});
+test("events enforce capacity and alumni publication requires moderation and consent", async () => {
+  const event = (
+    await officePost("admin", "events", {
+      name: "Open day",
+      venue: "Hall",
+      date: "2099-03-12",
+      start: "12:00",
+      capacity: 1,
+    }).expect(201)
+  ).body.data;
+  const path = "events/" + event.id + "/";
+  await officePatch("student", path + "join", 0).expect(200);
+  await call("student", "get", "institution/" + path + "roster").expect(403);
+  expect(await get("admin", "institution/" + path + "roster")).toHaveLength(1);
+  await officePatch("student2", path + "join", 1).expect(409);
+  const list = await get("student2", "institution?view=events");
+  expect(list.items[0].attendees).toBeUndefined();
+  await officePatch("student", path + "withdraw", 1).expect(200);
+  const row = (
+    await officePost("student", "profile", {
+      year: 2025,
+      headline: "Engineer",
+      bio: "Happy to mentor graduates",
+    }).expect(201)
+  ).body.data;
+  expect((await get("student2", "institution?view=alumni")).total).toBe(0);
+  const profile = "profile/" + row.id + "/";
+  await officePatch("admin", profile + "moderate", 0, { status: "Published" }).expect(200);
+  const published = (await get("student2", "institution?view=alumni")).items[0];
+  expect(published.member).toBeUndefined();
+  await officePatch("student2", profile + "hide", 1).expect(403);
+  await officePatch("student", profile + "hide", 1).expect(200);
+  expect((await get("student2", "institution?view=alumni")).total).toBe(0);
 });
 test("office can revoke student access but cannot target super admins", async () => {
   const revoke = (id) => call("admin", "post", "users/" + id + "/revoke", {});

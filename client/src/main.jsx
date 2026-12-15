@@ -13,6 +13,10 @@ const Campus = lazy(() => import("./features/campus/Campus"));
 const Family = lazy(() => import("./features/family/Family"));
 const Careers = lazy(() => import("./features/careers/Careers"));
 const Desk = lazy(() => import("./features/desk/Desk"));
+const Support = lazy(() => import("./features/support/Support"));
+const Registry = lazy(() => import("./features/registry/Registry"));
+const Institution = lazy(() => import("./features/institution/Institution"));
+const PublicOffice = lazy(() => import("./features/registry/PublicOffice"));
 import { teachingMenu } from "./features/teaching/data";
 import Directory from "./features/registrar/Directory";
 import { registry } from "./features/registrar/resources";
@@ -66,6 +70,36 @@ function App() {
               )
             }
           />
+          <Route element={<ProtectedRoute resource="institution" />}>
+            <Route
+              path="/institution"
+              element={
+                <Suspense fallback={<p>Opening institution…</p>}>
+                  <Institution />
+                </Suspense>
+              }
+            />
+          </Route>
+          <Route element={<ProtectedRoute resource="registry" />}>
+            <Route
+              path="/registry"
+              element={
+                <Suspense fallback={<p>Opening records…</p>}>
+                  <Registry />
+                </Suspense>
+              }
+            />
+          </Route>
+          <Route element={<ProtectedRoute resource="support" />}>
+            <Route
+              path="/support"
+              element={
+                <Suspense fallback={<p>Opening student support…</p>}>
+                  <Support />
+                </Suspense>
+              }
+            />
+          </Route>
           <Route element={<ProtectedRoute resource="desk" />}>
             <Route
               path="/desk"
@@ -159,8 +193,26 @@ function App() {
 }
 createRoot(document.getElementById("root")).render(
   <BrowserRouter>
-    <Provider>
-      <App />
-    </Provider>
+    <Routes>
+      {["/admissions", "/verify"].map((path) => (
+        <Route
+          key={path}
+          path={path}
+          element={
+            <Suspense fallback={<p>Opening portal…</p>}>
+              <PublicOffice key={path} verify={path === "/verify"} />
+            </Suspense>
+          }
+        />
+      ))}
+      <Route
+        path="*"
+        element={
+          <Provider>
+            <App />
+          </Provider>
+        }
+      />
+    </Routes>
   </BrowserRouter>,
 );

@@ -7,6 +7,7 @@ import { useList } from "../teaching/data";
 import ExamDialog from "./ExamDialog";
 import { admit, download, report, calendar } from "./files";
 import "./exams.css";
+import { saveExam } from "../../mobile";
 
 export default function Exams() {
   const { user, can, announce } = useAuth();
@@ -34,6 +35,21 @@ export default function Exams() {
     setBusy(true);
     fail("");
     try {
+      if (kind === "offline") {
+        if (
+          !window.confirm(
+            "Save the course code, date, time and room on this browser? Anyone using this device can read them after sign-out. Clear saved exams from My profile.",
+          )
+        )
+          return;
+        if (!(await navigator.serviceWorker?.getRegistration())?.active) {
+          fail("Offline access requires an active service worker. Reopen the app and try again.");
+          return;
+        }
+        saveExam(exam, window.localStorage);
+        announce("Exam saved. Open My profile to manage offline exams.");
+        return;
+      }
       if (kind === "report") {
         const { data } = await api.get("/exams/" + exam._id + "/report");
         download(report(data.data), exam.code + "-exam.csv");
@@ -92,6 +108,7 @@ export default function Exams() {
         {!student && <button onClick={() => show(r._id)}>Open register</button>}
         {student && fileButton(r, "card", "Admit card PDF")}
         {fileButton(r, "calendar", "Add to calendar")}
+        {fileButton(r, "offline", "Save offline")}
         {student && r.total != null && !r.request && action(r, "request", "Request revaluation")}
       </div>
     ),

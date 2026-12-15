@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { broadcast } from "../services/push.js";
 import {
   requestCredit,
   reviewCredit,
@@ -247,7 +248,9 @@ write(
       if (data.batch && data.role && data.role !== "student")
         fail(400, "Batches apply only to students.");
     }
-    return Notice.create({ ...data, author: user._id });
+    const notice = await Notice.create({ ...data, author: user._id });
+    void broadcast(notice).catch(() => console.warn("Campus alerts unavailable"));
+    return notice;
   },
 );
 write("delete", "/notices/:id", "delete", {}, async (user, data, key) => {

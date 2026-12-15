@@ -703,6 +703,41 @@ test("careers protects company contacts, eligibility, application decisions and 
   await action("admin", job, "close", 0).expect(200);
   await action("admin", id, "archive", 0).expect(200);
 });
+test("desk verifies identities and protects attendance from duplicate or unrelated scans", async () => {
+  const post = (r, path, data = {}) => call(r, "post", "desk/" + path, data);
+  const card = (await post("student", "card").expect(200)).body.data;
+  await post("faculty", "verify", { token: card.token }).expect(200);
+  await post("student", "checkin", { token: card.token }).expect(400);
+  await post("faculty2", "issue", { course: c1, period: 16 }).expect(404);
+  const e = await Enrollment.findOne({ student: users.student });
+  const course = e.semester === 1 ? c1 : c5;
+  const { token } = (await post("faculty", "issue", { course, period: 16 }).expect(200)).body.data;
+  await post("student", "checkin", { token }).expect(200);
+  await post("student", "checkin", { token }).expect(409);
+  await post("faculty", "verify", { token }).expect(400);
+  await mongoose.model("ScanTicket").updateMany({}, { $set: { expires: new Date(0) } });
+  await post("faculty", "verify", { token: card.token }).expect(400);
+});
+test("leave review is scoped and final, workload limits require management", async () => {
+  const data = { start: "2099-01-01", end: "2099-01-02", reason: "Family event" };
+  const row = (await call("student", "post", "desk/leave", data).expect(201)).body.data;
+  await call("student", "post", "desk/leave", data).expect(409);
+  expect((await get("student2", "desk?view=leave")).total).toBe(0);
+  const review = (r) =>
+    call(r, "patch", "desk/leave/" + row._id + "/review", { status: "Approved", note: "Reviewed" });
+  await review("faculty").expect(403);
+  await review("hod").expect(200);
+  const report = await get("hod", "desk?view=leave&report=all&filter=Approved");
+  expect(report.items[0].reason).toBeUndefined();
+  expect(report.items[0].note).toBeUndefined();
+  await call("student", "get", "desk?view=leave&report=all").expect(403);
+  await review("admin").expect(409);
+  const set = (r) => call(r, "post", "desk/capacity", { faculty: users.faculty, hours: 15 });
+  await set("faculty").expect(403);
+  await set("hod").expect(200);
+  expect((await get("faculty", "desk?view=load")).items[0].hours).toBe(15);
+  await call("student", "get", "desk?view=load").expect(403);
+});
 test("office can revoke student access but cannot target super admins", async () => {
   const revoke = (id) => call("admin", "post", "users/" + id + "/revoke", {});
   await revoke(users.super_admin).expect(404);

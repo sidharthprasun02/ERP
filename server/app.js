@@ -32,7 +32,7 @@ export function createApp(config) {
         req.originalUrl.includes("?") &&
         !(
           req.method === "GET" &&
-          /^\/(insights|careers|family|campus|exams|performance|terms|fees|notices|audit|assignments|submissions|users|departments|programs|courses|enrollments|attendance(\/mine|\/history)?|marks(\/mine)?|timetable)$/.test(
+          /^\/(desk|insights|careers|family|campus|exams|performance|terms|fees|notices|audit|assignments|submissions|users|departments|programs|courses|enrollments|attendance(\/mine|\/history)?|marks(\/mine)?|timetable)$/.test(
             req.path,
           )
         )

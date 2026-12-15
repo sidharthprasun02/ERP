@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { Navigate } from "react-router-dom";
 import { ArrowUpRight, ShieldCheck, UserRound, Settings } from "lucide-react";
 import { Card, Badge, EmptyState, Skeleton, Table } from "../components/ui";
+import Mobile from "./Mobile";
 import { useAuth } from "../hooks/useAuth";
 import { roles, label } from "../utils/roles";
 import { api, message } from "../api/http";
@@ -125,6 +126,7 @@ export function Dashboard() {
             </dl>
             <Link to="/change-password">Change password</Link>
           </Card>
+          <Mobile />
         </>
       )}
     </Remote>

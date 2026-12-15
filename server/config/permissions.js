@@ -11,6 +11,7 @@ const base = {
 };
 const academic = { ...base, attendance: read, marks: read, assignments: read };
 const office = {
+  desk: ["read", "verify", "review", "report", "capacity"],
   careers: ["read", "manage", "review"],
   family: ["read", "link", "revoke"],
   campus: ["read", "manage", "allocate"],
@@ -32,6 +33,7 @@ const office = {
 export const permissions = {
   super_admin: {
     ...office,
+    desk: [...office.desk, "issue"],
     exams: [...office.exams, "score", "submit", "approve", "resolve"],
     admins: manage,
     heads: manage,
@@ -43,6 +45,7 @@ export const permissions = {
   },
   admin: office,
   hod: {
+    desk: ["read", "verify", "review", "report", "capacity"],
     exams: ["read", "schedule", "approve", "resolve", "report"],
     performance: read,
     ...academic,
@@ -58,6 +61,7 @@ export const permissions = {
     notices: manage,
   },
   faculty: {
+    desk: ["read", "verify", "issue", "report"],
     exams: ["read", "score", "submit", "report"],
     ...academic,
     performance: read,
@@ -67,6 +71,7 @@ export const permissions = {
     notices: manage,
   },
   student: {
+    desk: ["read", "apply", "card", "checkin"],
     insights: read,
     careers: ["read", "apply", "respond"],
     campus: ["read", "request"],

@@ -1,4 +1,5 @@
 import { createRoot } from "react-dom/client";
+import { setup } from "./mobile";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Provider from "./store/Provider";
 import { useAuth } from "./hooks/useAuth";
@@ -11,6 +12,7 @@ const Exams = lazy(() => import("./features/exams/Exams"));
 const Campus = lazy(() => import("./features/campus/Campus"));
 const Family = lazy(() => import("./features/family/Family"));
 const Careers = lazy(() => import("./features/careers/Careers"));
+const Desk = lazy(() => import("./features/desk/Desk"));
 import { teachingMenu } from "./features/teaching/data";
 import Directory from "./features/registrar/Directory";
 import { registry } from "./features/registrar/resources";
@@ -21,6 +23,11 @@ import { opsMenu } from "./features/operations/menu";
 import Administration from "./features/academics/Administration";
 import Performance from "./features/academics/Performance";
 // The portal uses short, static routes. Bound incoming paths before mounting Router v6.
+setup();
+if (location.pathname === "/desk" && /^#[\w-]{32}$/.test(location.hash)) {
+  sessionStorage.setItem("deskScan", location.hash.slice(1));
+  history.replaceState(null, "", "/desk");
+}
 if (window.location.pathname.length > 512) {
   window.history.replaceState(null, "", "/");
 }
@@ -49,7 +56,26 @@ function App() {
       </Route>
       <Route element={<ProtectedRoute />}>
         <Route element={<Shell />}>
-          <Route index element={<Dashboard />} />
+          <Route
+            index
+            element={
+              sessionStorage.getItem("deskScan") && user?.permissions?.desk ? (
+                <Navigate to="/desk" replace />
+              ) : (
+                <Dashboard />
+              )
+            }
+          />
+          <Route element={<ProtectedRoute resource="desk" />}>
+            <Route
+              path="/desk"
+              element={
+                <Suspense fallback={<p>Opening academic desk…</p>}>
+                  <Desk />
+                </Suspense>
+              }
+            />
+          </Route>
           <Route element={<ProtectedRoute resource="careers" />}>
             <Route
               path="/careers"

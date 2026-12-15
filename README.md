@@ -1,5 +1,9 @@
 # Campus OS
 
+[Phase 17 academic desk, QR check-in, leave and workload reports](PHASE-17.md)
+
+[Phase 16 mobile installation, offline exams and campus alerts](PHASE-16.md)
+
 [Phase 15 checks, encrypted backups and recovery](PHASE-15.md)
 
 [Open the portal](https://campus-os-erp-gamma.vercel.app/) · [Check API health](https://campus-os-erp-api.onrender.com/health) · [Deployment guide](DEPLOYMENT.md)

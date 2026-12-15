@@ -1,3 +1,24 @@
+@media screen and (max-width: 600px) {
+  .ops .op-heading {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 8px;
+    margin-bottom: 16px;
+  }
+  .op-heading h1,
+  .op-heading [role="alert"],
+  .op-heading button:only-of-type {
+    grid-column: 1 / -1;
+    overflow-wrap: anywhere;
+  }
+  .ops .op-heading button.primary {
+    padding: 10px 8px;
+    font-size: 14px;
+    min-height: 44px;
+    height: 100%;
+    white-space: normal;
+  }
+}
 .finance,
 .finance form,
 .finance fieldset,

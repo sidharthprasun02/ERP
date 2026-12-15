@@ -143,7 +143,6 @@ export function Dashboard() {
             </dl>
             <Link to="/change-password">Change password</Link>
           </Card>
-          <SessionSecurity />
           <Mobile />
         </>
       )}
@@ -211,6 +210,7 @@ export function Profile() {
             </dl>
             <Link to="/change-password">Change password</Link>
           </Card>
+          <SessionSecurity />
         </>
       )}
     </Remote>

@@ -273,7 +273,7 @@ export default function Operations({ kind, task, onBack, refresh }) {
           ← Assignments
         </button>
       )}
-      <div className="flex flex-wrap justify-between items-center gap-3">
+      <div className="op-heading flex flex-wrap justify-between items-center gap-3">
         <h1>{task?.title || title}</h1>
         {kind === "fees" && can("report", "fees") && <Reports />}
         {create && can("create", kind) && (

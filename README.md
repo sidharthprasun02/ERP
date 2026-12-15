@@ -1,5 +1,7 @@
 # Campus OS
 
+[Phase 30 role checks and mobile layout](PHASE-30.md)
+
 [Phase 29 session security and backup verification](PHASE-29.md)
 
 [Phase 28 fee corrections and reconciliation](PHASE-28.md)
